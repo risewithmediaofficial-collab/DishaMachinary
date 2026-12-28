@@ -476,7 +476,12 @@ export default function QuoteDashboard() {
         okText={editingQuote ? 'Update Quotation' : 'Create Quotation'}
         destroyOnClose
       >
-        <Form form={form} layout="vertical" initialValues={{ gstEnabled: true, supplyType: 'intrastate', status: 'draft' }}>
+        <Form
+          form={form}
+          layout="vertical"
+          scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
+          initialValues={{ gstEnabled: true, supplyType: 'intrastate', status: 'draft' }}
+        >
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item

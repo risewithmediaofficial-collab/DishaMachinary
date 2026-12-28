@@ -46,7 +46,12 @@ export default function CreateForm({ config, formElements, withUpload = false })
 
   return (
     <Loading isLoading={isLoading}>
-      <Form form={form} layout="vertical" onFinish={onSubmit}>
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={onSubmit}
+        scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
+      >
         {formElements}
         <Form.Item>
           <Button type="primary" htmlType="submit">

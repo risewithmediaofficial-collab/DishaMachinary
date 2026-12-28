@@ -1,4 +1,4 @@
-﻿const mongoose = require('mongoose');
+const mongoose = require('mongoose');
 
 const roundMoney = (amount) => Number((amount + Number.EPSILON).toFixed(2));
 const normalizeState = (state) => String(state || '').trim().toLocaleLowerCase();
@@ -94,7 +94,12 @@ const prepareInvoice = async ({ items, client, gstEnabled = false, taxRate = 0, 
     }
 
     const quantity = Number(item.quantity);
-    const price = product ? Number(product.sellingPrice) : Number(item.price);
+    const hasCustomPrice =
+      item.price !== undefined &&
+      item.price !== null &&
+      item.price !== '' &&
+      Number.isFinite(Number(item.price));
+    const price = hasCustomPrice ? Number(item.price) : Number(product?.sellingPrice || 0);
     const itemName = product ? product.name : String(item.itemName || '').trim();
     if (!itemName || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(price) || price < 0) {
       throw new Error('Each invoice item needs a name, positive quantity, and valid price');
@@ -118,7 +123,13 @@ const prepareInvoice = async ({ items, client, gstEnabled = false, taxRate = 0, 
       description: item.description || product?.description || '',
       quantity,
       price,
-      gstRate: gstEnabled ? Number(product?.gstRate ?? item.gstRate ?? taxRate) : 0,
+      gstRate: gstEnabled
+        ? Number(
+            item.gstRate !== undefined && item.gstRate !== null && item.gstRate !== ''
+              ? item.gstRate
+              : (product?.gstRate ?? taxRate)
+          )
+        : 0,
       costPriceSnapshot,
       costTotalSnapshot: roundMoney(costPriceSnapshot * quantity),
       stockComponentsSnapshot: product?.itemType === 'package'

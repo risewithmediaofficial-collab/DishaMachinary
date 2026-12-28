@@ -97,7 +97,12 @@ export default function UpdateForm({ config, formElements, withUpload = false })
   return (
     <div style={show}>
       <Loading isLoading={isLoading}>
-        <Form form={form} layout="vertical" onFinish={onSubmit}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={onSubmit}
+          scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
+        >
           {formElements}
           <Form.Item
             style={{

@@ -671,7 +671,16 @@ export default function Pos() {
 
         <aside className="pos-checkout-pane">
           <Card className="pos-panel" title="Checkout & Payment">
-            <Form form={form} layout="vertical" onFinish={checkout}>
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={checkout}
+              scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
+              onFinishFailed={({ errorFields }) => {
+                const firstErr = errorFields?.[0]?.errors?.[0];
+                if (firstErr) message.error(firstErr);
+              }}
+            >
               <Form.Item name="client" label="Customer" rules={[{ required: true, message: 'Select a customer' }]}>
                 <AutoCompleteAsync entity="client" displayLabels={['name', 'phone']} searchFields="name,phone" />
               </Form.Item>

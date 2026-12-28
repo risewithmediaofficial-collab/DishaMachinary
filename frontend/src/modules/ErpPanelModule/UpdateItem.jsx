@@ -167,7 +167,13 @@ export default function UpdateItem({ config, UpdateForm }) {
       ></PageHeader>
       <Divider dashed />
       <Loading isLoading={isLoading}>
-        <Form form={form} layout="vertical" onFinish={onSubmit} onValuesChange={handelValuesChange}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={onSubmit}
+          onValuesChange={handelValuesChange}
+          scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
+        >
           <UpdateForm subTotal={subTotal} current={current} />
         </Form>
       </Loading>
