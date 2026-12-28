@@ -80,6 +80,11 @@ function applyMongoUpdate(doc, updateObj, isInsert = false) {
       setByPath(target, k, normalizeIdsInFilter(v));
     }
   }
+  for (const [k, v] of Object.entries(updateObj)) {
+    if (!k.startsWith('$') && k !== '_id') {
+      setByPath(target, k, normalizeIdsInFilter(v));
+    }
+  }
   if (isInsert && updateObj.$setOnInsert) {
     for (const [k, v] of Object.entries(updateObj.$setOnInsert)) {
       if (getByPath(target, k) === undefined) {

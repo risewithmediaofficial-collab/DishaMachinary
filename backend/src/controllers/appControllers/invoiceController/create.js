@@ -133,10 +133,12 @@ const create = async (req, res) => {
       const newPaymentStatus =
         paidAmount >= result.total ? 'paid' : (paidAmount > 0 ? 'partially' : 'unpaid');
       const updatePayload = {
-        pdf: fileId,
-        credit: paidAmount,
-        paymentStatus: newPaymentStatus,
-        syncStatus: 'pending',
+        $set: {
+          pdf: fileId,
+          credit: paidAmount,
+          paymentStatus: newPaymentStatus,
+          syncStatus: 'pending',
+        },
       };
       if (paymentRecord) {
         updatePayload.$addToSet = { payment: paymentRecord._id };
