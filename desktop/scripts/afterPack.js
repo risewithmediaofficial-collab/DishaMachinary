@@ -9,7 +9,8 @@ exports.default = async function afterPack(context) {
   if (!fs.existsSync(exePath) || !fs.existsSync(iconPath)) return;
 
   try {
-    const rcedit = require('rcedit');
+    const rceditMod = require('rcedit');
+    const rcedit = typeof rceditMod === 'function' ? rceditMod : rceditMod.rcedit;
     await rcedit(exePath, {
       icon: iconPath,
       'version-string': {
