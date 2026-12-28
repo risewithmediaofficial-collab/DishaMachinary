@@ -19,12 +19,21 @@ mongoose.connection.on('error', (error) => {
 });
 
 async function startServer() {
+  const dbDriver = (process.env.DB_DRIVER || '').toLowerCase();
   const databaseUrl = process.env.DATABASE?.trim();
-  if (!databaseUrl) {
-    throw new Error('DATABASE is not set. Add your MongoDB connection URI to backend/.env.');
-  }
 
-  await mongoose.connect(databaseUrl);
+  if (dbDriver === 'sqlite' || (!databaseUrl && (process.env.APP_MODE || 'local') === 'local')) {
+    const sqlitePath =
+      process.env.SQLITE_PATH?.trim() || path.resolve(process.cwd(), 'data', 'disha-machinary.db');
+    const { store, activateSqliteMongooseShim } = require('./db/sqliteEngine');
+    await store.init(sqlitePath);
+    activateSqliteMongooseShim(mongoose);
+  } else {
+    if (!databaseUrl) {
+      throw new Error('DATABASE is not set. Add your MongoDB connection URI to backend/.env.');
+    }
+    await mongoose.connect(databaseUrl);
+  }
 
   const modelsFiles = globSync('./src/models/**/*.js');
   for (const filePath of modelsFiles) {

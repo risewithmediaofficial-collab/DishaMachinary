@@ -1,18 +1,16 @@
 {
   "name": "disha-machinery-desktop",
   "version": "1.0.0",
-  "description": "Disha Machinery Offline-First ERP & Billing Desktop App",
+  "description": "Disha Machinery Offline-First ERP & Billing Desktop App (SQLite)",
   "main": "main.js",
   "scripts": {
-    "prepare:mongo": "node scripts/prepare-mongod.js",
     "start": "electron .",
     "pack": "electron-builder --dir",
-    "build:exe": "node scripts/prepare-mongod.js && electron-builder --win nsis"
+    "build:exe": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
-    "mongodb-memory-server-core": "^10.1.4"
+    "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "com.dishamachinery.erp",
@@ -32,19 +30,13 @@
           "**/*",
           "!.env",
           "!.env.local",
+          "!data/**",
           "!src/public/download/*.pdf"
         ]
       },
       {
         "from": "../frontend/dist",
         "to": "frontend-dist",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "vendor/mongodb",
-        "to": "mongodb",
         "filter": [
           "**/*"
         ]

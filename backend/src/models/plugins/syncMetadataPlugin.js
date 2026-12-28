@@ -11,7 +11,6 @@ function syncMetadataPlugin(schema) {
     fieldsToAdd.syncId = {
       type: String,
       default: () => crypto.randomUUID(),
-      index: true,
     };
   }
   if (!schema.path('branchId')) {

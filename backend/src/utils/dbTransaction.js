@@ -5,6 +5,11 @@ let supportsTransactions = false;
 
 async function checkTransactionSupport() {
   if (replicaSetChecked) return supportsTransactions;
+  if ((process.env.DB_DRIVER || '').toLowerCase() === 'sqlite') {
+    replicaSetChecked = true;
+    supportsTransactions = false;
+    return false;
+  }
   try {
     const adminDb = mongoose.connection.db.admin();
     const hello = await adminDb.command({ hello: 1 });
