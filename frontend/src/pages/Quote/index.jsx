@@ -53,16 +53,25 @@ export default function QuoteDashboard() {
   const [previewVisible, setPreviewVisible] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
   const [productsList, setProductsList] = useState([]);
+  const [datePreset, setDatePreset] = useState('all');
 
   const [form] = Form.useForm();
   const { moneyFormatter } = useMoney();
   const navigate = useNavigate();
 
-  const fetchQuotes = async () => {
+  const fetchQuotes = async (preset = datePreset) => {
     setLoading(true);
     try {
       const [listRes, summaryRes] = await Promise.all([
-        request.list({ entity: 'quote', options: { items: 50, sort: { created: -1 } } }),
+        request.list({
+          entity: 'quote',
+          options: {
+            items: 50,
+            sortBy: 'date',
+            sortValue: -1,
+            ...(preset && preset !== 'all' ? { datePreset: preset } : {}),
+          },
+        }),
         request.get({ entity: 'quote/summary' }),
       ]);
       if (listRes?.success) {
@@ -359,15 +368,32 @@ export default function QuoteDashboard() {
             Generate machine quotations for interested clients and convert accepted quotes into tax bills in 1 click.
           </p>
         </div>
-        <Button
-          type="primary"
-          size="large"
-          icon={<PlusOutlined />}
-          style={{ borderRadius: 8, height: 42, fontWeight: 600 }}
-          onClick={handleOpenCreateModal}
-        >
-          Create New Quotation
-        </Button>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Select
+            value={datePreset}
+            style={{ width: 150 }}
+            onChange={(val) => {
+              setDatePreset(val);
+              fetchQuotes(val);
+            }}
+            options={[
+              { value: 'all', label: 'Date: All Time' },
+              { value: 'today', label: 'Date: Today' },
+              { value: 'week', label: 'Date: This Week' },
+              { value: 'month', label: 'Date: This Month' },
+              { value: 'year', label: 'Date: This Year' },
+            ]}
+          />
+          <Button
+            type="primary"
+            size="large"
+            icon={<PlusOutlined />}
+            style={{ borderRadius: 8, height: 42, fontWeight: 600 }}
+            onClick={handleOpenCreateModal}
+          >
+            Create New Quotation
+          </Button>
+        </div>
       </div>
 
       {/* METRIC CARDS */}

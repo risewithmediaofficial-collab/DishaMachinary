@@ -1,3 +1,4 @@
+const { buildDateRangeFilter } = require('@/utils/dateFilter');
 const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const paginatedList = async (Model, req, res) => {
@@ -33,10 +34,14 @@ const paginatedList = async (Model, req, res) => {
     filterCondition = { [filter]: equal };
   }
 
+  const dateField = Model.schema.path('date') ? 'date' : 'created';
+  const dateFilter = buildDateRangeFilter(req.query, dateField);
+
   // Query the database for a list of all results
   const resultsPromise = Model.find({
     removed: false,
     ...filterCondition,
+    ...dateFilter,
     ...fields,
   })
     .skip(skip)
@@ -48,6 +53,7 @@ const paginatedList = async (Model, req, res) => {
   const countPromise = Model.countDocuments({
     removed: false,
     ...filterCondition,
+    ...dateFilter,
     ...fields,
   });
 

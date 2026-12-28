@@ -47,6 +47,8 @@ export default function DataTable({ config, extra = [] }) {
   const { moneyFormatter } = useMoney();
   const { dateFormat } = useDate();
   const dispatch = useDispatch();
+  const [datePreset, setDatePreset] = useState('all');
+  const [sortOption, setSortOption] = useState('created_desc');
 
   const updateBooleanField = async (record, fieldName, value) => {
     await request.update({
@@ -296,12 +298,52 @@ export default function DataTable({ config, extra = [] }) {
             allowClear
           />,
           <Select
+            key="date-filter-crud"
+            value={datePreset}
+            style={{ width: 145 }}
+            onChange={(val) => {
+              setDatePreset(val);
+              const [sortBy, dir] = sortOption.split('_');
+              dispatch(
+                crud.list({
+                  entity,
+                  options: {
+                    page: 1,
+                    items: 10,
+                    sortBy,
+                    sortValue: dir === 'asc' ? 1 : -1,
+                    ...(val !== 'all' ? { datePreset: val } : {}),
+                  },
+                })
+              );
+            }}
+            options={[
+              { value: 'all', label: 'Date: All Time' },
+              { value: 'today', label: 'Date: Today' },
+              { value: 'week', label: 'Date: This Week' },
+              { value: 'month', label: 'Date: This Month' },
+              { value: 'year', label: 'Date: This Year' },
+            ]}
+          />,
+          <Select
             key="sort-select-crud"
-            defaultValue="created_desc"
+            value={sortOption}
             style={{ width: 165 }}
             onChange={(val) => {
+              setSortOption(val);
               const [sortBy, dir] = val.split('_');
-              dispatch(crud.list({ entity, options: { page: 1, items: 10, sortBy, sortValue: dir === 'asc' ? 1 : -1 } }));
+              dispatch(
+                crud.list({
+                  entity,
+                  options: {
+                    page: 1,
+                    items: 10,
+                    sortBy,
+                    sortValue: dir === 'asc' ? 1 : -1,
+                    ...(datePreset !== 'all' ? { datePreset } : {}),
+                  },
+                })
+              );
             }}
             options={[
               { value: 'created_desc', label: 'Sort: Newest First' },

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { buildDateRangeFilter } = require('@/utils/dateFilter');
 
 const Model = mongoose.model('Invoice');
 
@@ -25,11 +26,13 @@ const paginatedList = async (req, res) => {
   }
 
   const filterCondition = filter && equal !== undefined ? { [filter]: equal } : {};
+  const dateFilter = buildDateRangeFilter(req.query, 'date');
 
   // Query the database for a list of all results
   const resultsPromise = Model.find({
     removed: false,
     ...filterCondition,
+    ...dateFilter,
     ...fields,
   })
     .skip(skip)
@@ -42,6 +45,7 @@ const paginatedList = async (req, res) => {
   const countPromise = Model.countDocuments({
     removed: false,
     ...filterCondition,
+    ...dateFilter,
     ...fields,
   });
 

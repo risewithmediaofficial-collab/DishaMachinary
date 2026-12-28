@@ -59,6 +59,8 @@ export default function DataTable({ config, extra = [] }) {
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState(null);
   const [printFormat, setPrintFormat] = useState('a4');
+  const [datePreset, setDatePreset] = useState('all');
+  const [sortOption, setSortOption] = useState('date_desc');
 
   const handlePrintBill = (record, format = 'a4') => {
     setSelectedInvoiceForPrint(record);
@@ -348,12 +350,52 @@ export default function DataTable({ config, extra = [] }) {
             // urlToRedirect={'/customer'}
           />,
           <Select
+            key="date-filter-erp"
+            value={datePreset}
+            style={{ width: 145 }}
+            onChange={(val) => {
+              setDatePreset(val);
+              const [sortBy, dir] = sortOption.split('_');
+              dispatch(
+                erp.list({
+                  entity,
+                  options: {
+                    page: 1,
+                    items: 10,
+                    sortBy,
+                    sortValue: dir === 'asc' ? 1 : -1,
+                    ...(val !== 'all' ? { datePreset: val } : {}),
+                  },
+                })
+              );
+            }}
+            options={[
+              { value: 'all', label: 'Date: All Time' },
+              { value: 'today', label: 'Date: Today' },
+              { value: 'week', label: 'Date: This Week' },
+              { value: 'month', label: 'Date: This Month' },
+              { value: 'year', label: 'Date: This Year' },
+            ]}
+          />,
+          <Select
             key="sort-select-erp"
-            defaultValue="date_desc"
+            value={sortOption}
             style={{ width: 175 }}
             onChange={(val) => {
+              setSortOption(val);
               const [sortBy, dir] = val.split('_');
-              dispatch(erp.list({ entity, options: { page: 1, items: 10, sortBy, sortValue: dir === 'asc' ? 1 : -1 } }));
+              dispatch(
+                erp.list({
+                  entity,
+                  options: {
+                    page: 1,
+                    items: 10,
+                    sortBy,
+                    sortValue: dir === 'asc' ? 1 : -1,
+                    ...(datePreset !== 'all' ? { datePreset } : {}),
+                  },
+                })
+              );
             }}
             options={[
               { value: 'date_desc', label: 'Sort: Newest First' },
