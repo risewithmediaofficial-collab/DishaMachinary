@@ -13,7 +13,7 @@ import {
   ArrowRightOutlined,
   ArrowLeftOutlined,
 } from '@ant-design/icons';
-import { Table, Button, Modal, Space, Tooltip, Popconfirm, message, Select } from 'antd';
+import { Table, Button, Modal, Space, Tooltip, Popconfirm, message, Select, Tag } from 'antd';
 import { PageHeader } from '@ant-design/pro-layout';
 
 import AutoCompleteAsync from '@/components/AutoCompleteAsync';
@@ -61,6 +61,46 @@ export default function DataTable({ config, extra = [] }) {
   const [printFormat, setPrintFormat] = useState('a4');
   const [datePreset, setDatePreset] = useState('all');
   const [sortOption, setSortOption] = useState('date_desc');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState('all');
+  const [modeSummary, setModeSummary] = useState({
+    cash: 0,
+    upi: 0,
+    card: 0,
+    bank_transfer: 0,
+    totalCollected: 0,
+  });
+
+  const fetchModeSummary = async (preset = datePreset) => {
+    if (!['invoice', 'payment'].includes(entity)) return;
+    try {
+      const q = preset && preset !== 'all' ? `?datePreset=${preset}` : '';
+      const res = await request.get({ entity: `payment/mode-summary${q}` });
+      if (res?.success && res.result) {
+        setModeSummary(res.result);
+      }
+    } catch (e) {}
+  };
+
+  useEffect(() => {
+    fetchModeSummary(datePreset);
+  }, [entity, datePreset]);
+
+  const applyListQuery = (nextDate = datePreset, nextSort = sortOption, nextMode = paymentMethodFilter) => {
+    const [sortBy, dir] = nextSort.split('_');
+    dispatch(
+      erp.list({
+        entity,
+        options: {
+          page: 1,
+          items: 10,
+          sortBy,
+          sortValue: dir === 'asc' ? 1 : -1,
+          ...(nextDate !== 'all' ? { datePreset: nextDate } : {}),
+          ...(nextMode !== 'all' ? { paymentMethod: nextMode } : {}),
+        },
+      })
+    );
+  };
 
   const handlePrintBill = (record, format = 'a4') => {
     setSelectedInvoiceForPrint(record);
@@ -352,22 +392,10 @@ export default function DataTable({ config, extra = [] }) {
           <Select
             key="date-filter-erp"
             value={datePreset}
-            style={{ width: 145 }}
+            style={{ width: 140 }}
             onChange={(val) => {
               setDatePreset(val);
-              const [sortBy, dir] = sortOption.split('_');
-              dispatch(
-                erp.list({
-                  entity,
-                  options: {
-                    page: 1,
-                    items: 10,
-                    sortBy,
-                    sortValue: dir === 'asc' ? 1 : -1,
-                    ...(val !== 'all' ? { datePreset: val } : {}),
-                  },
-                })
-              );
+              applyListQuery(val, sortOption, paymentMethodFilter);
             }}
             options={[
               { value: 'all', label: 'Date: All Time' },
@@ -377,25 +405,34 @@ export default function DataTable({ config, extra = [] }) {
               { value: 'year', label: 'Date: This Year' },
             ]}
           />,
+          ...(['invoice', 'payment'].includes(entity)
+            ? [
+                <Select
+                  key="mode-filter-erp"
+                  value={paymentMethodFilter}
+                  style={{ width: 145 }}
+                  onChange={(val) => {
+                    setPaymentMethodFilter(val);
+                    applyListQuery(datePreset, sortOption, val);
+                  }}
+                  options={[
+                    { value: 'all', label: 'Mode: All' },
+                    { value: 'cash', label: 'Cash' },
+                    { value: 'upi', label: 'UPI' },
+                    { value: 'card', label: 'Card' },
+                    { value: 'bank_transfer', label: 'Bank Transfer' },
+                    ...(entity === 'invoice' ? [{ value: 'pending', label: 'Pending / Due' }] : []),
+                  ]}
+                />,
+              ]
+            : []),
           <Select
             key="sort-select-erp"
             value={sortOption}
-            style={{ width: 175 }}
+            style={{ width: 170 }}
             onChange={(val) => {
               setSortOption(val);
-              const [sortBy, dir] = val.split('_');
-              dispatch(
-                erp.list({
-                  entity,
-                  options: {
-                    page: 1,
-                    items: 10,
-                    sortBy,
-                    sortValue: dir === 'asc' ? 1 : -1,
-                    ...(datePreset !== 'all' ? { datePreset } : {}),
-                  },
-                })
-              );
+              applyListQuery(datePreset, val, paymentMethodFilter);
             }}
             options={[
               { value: 'date_desc', label: 'Sort: Newest First' },
@@ -405,7 +442,14 @@ export default function DataTable({ config, extra = [] }) {
               { value: 'number_desc', label: 'Sort: Number High–Low' },
             ]}
           />,
-          <Button onClick={handelDataTableLoad} key="refresh-button" icon={<RedoOutlined />}>
+          <Button
+            onClick={() => {
+              handelDataTableLoad({ current: 1, pageSize: 10 });
+              fetchModeSummary(datePreset);
+            }}
+            key="refresh-button"
+            icon={<RedoOutlined />}
+          >
             {translate('Refresh')}
           </Button>,
 
@@ -415,6 +459,53 @@ export default function DataTable({ config, extra = [] }) {
           padding: '20px 0px',
         }}
       ></PageHeader>
+
+      {['invoice', 'payment'].includes(entity) && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 10,
+            marginBottom: 14,
+            padding: '10px 14px',
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: 10,
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginRight: 4 }}>
+            Collected ({datePreset === 'all' ? 'All Time' : datePreset.toUpperCase()}):
+          </span>
+          {[
+            { key: 'all', label: 'Total Collected', amount: modeSummary.totalCollected, color: 'blue' },
+            { key: 'cash', label: 'Cash', amount: modeSummary.cash, color: 'green' },
+            { key: 'upi', label: 'UPI', amount: modeSummary.upi, color: 'purple' },
+            { key: 'card', label: 'Card', amount: modeSummary.card, color: 'cyan' },
+            { key: 'bank_transfer', label: 'Bank Transfer', amount: modeSummary.bank_transfer, color: 'geekblue' },
+          ].map((item) => (
+            <Tag
+              key={item.key}
+              color={paymentMethodFilter === item.key ? item.color : 'default'}
+              onClick={() => {
+                setPaymentMethodFilter(item.key);
+                applyListQuery(datePreset, sortOption, item.key);
+              }}
+              style={{
+                cursor: 'pointer',
+                padding: '4px 10px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                borderRadius: 6,
+                margin: 0,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {item.label}: ₹{Number(item.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+            </Tag>
+          ))}
+        </div>
+      )}
 
       {selectedRowKeys.length > 0 && (
         <div

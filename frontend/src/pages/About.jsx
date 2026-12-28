@@ -1,4 +1,4 @@
-import { Result } from 'antd';
+import { Result, Button } from 'antd';
 
 import useLanguage from '@/locale/useLanguage';
 
@@ -8,8 +8,25 @@ const About = () => {
     <Result
       status="info"
       title="Disha Machinary"
-      subTitle={translate('Do you need help on customize of this app')}
-      extra={<p>Disha Machinary ERP / CRM</p>}
+      subTitle="Disha Machinary ERP / Billing — Made with ❤️ by RiseWithMedia"
+      extra={
+        <div>
+          <p style={{ color: '#64748b', marginBottom: 12 }}>
+            For queries / help contact:{' '}
+            <a href="https://risewithmedia.com/contact" target="_blank" rel="noopener noreferrer">
+              risewithmedia.com/contact
+            </a>
+          </p>
+          <Button
+            type="primary"
+            href="https://risewithmedia.com/contact"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Contact Support (risewithmedia.com/contact)
+          </Button>
+        </div>
+      }
     />
   );
 };

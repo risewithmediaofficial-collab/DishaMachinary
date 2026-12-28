@@ -38,6 +38,36 @@ export default function ErpCrmApp() {
 
   const { isSuccess: settingIsloaded } = useSelector(selectSettings);
 
+  const AppFooter = () => (
+    <footer
+      style={{
+        textAlign: 'center',
+        padding: '14px 12px 10px',
+        marginTop: 18,
+        borderTop: '1px solid #e2e8f0',
+        fontSize: 12.5,
+        color: '#64748b',
+      }}
+    >
+      <span>
+        Made with <span style={{ color: '#ef4444' }}>❤️</span> by{' '}
+        <strong style={{ color: '#0f172a' }}>RiseWithMedia</strong>
+      </span>
+      <span style={{ margin: '0 8px' }}>|</span>
+      <span>
+        For queries / help contact:{' '}
+        <a
+          href="https://risewithmedia.com/contact"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: '#2563eb', fontWeight: 600 }}
+        >
+          risewithmedia.com/contact
+        </a>
+      </span>
+    </footer>
+  );
+
   if (settingIsloaded)
     return (
       <Layout hasSider={!isMobile} className={isPosRoute ? 'pos-shell' : undefined}>
@@ -58,6 +88,7 @@ export default function ErpCrmApp() {
               }}
             >
               <AppRouter />
+              <AppFooter />
             </Content>
           </Layout>
         ) : (
@@ -85,6 +116,7 @@ export default function ErpCrmApp() {
             >
               <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%' }}>
                 <AppRouter />
+                <AppFooter />
               </div>
             </Content>
           </Layout>

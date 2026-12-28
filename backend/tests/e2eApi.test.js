@@ -209,10 +209,15 @@ async function runE2E() {
     assert.strictEqual(convRes.status, 200, 'Quote convert to invoice must succeed');
     console.log('PASS: Quote creation & conversion to Invoice');
 
-    // 9. Dashboard summary
+    // 9. Dashboard summary & Payment mode-summary
     const dashRes = await apiRequest(port, 'GET', '/api/dashboard/summary', null, token);
     assert.strictEqual(dashRes.status, 200, 'Dashboard summary must return 200');
-    console.log('PASS: Dashboard summary API');
+    const modeRes = await apiRequest(port, 'GET', '/api/payment/mode-summary?datePreset=today', null, token);
+    assert.strictEqual(modeRes.status, 200, 'Payment mode summary must return 200');
+    assert.strictEqual(modeRes.body.result.cash, 15000, 'Cash total must be 15000');
+    assert.strictEqual(modeRes.body.result.upi, 5000, 'UPI total must be 5000');
+    assert.strictEqual(modeRes.body.result.totalCollected, 20000, 'Total collected must be 20000');
+    console.log('PASS: Dashboard summary & Payment mode-summary API');
 
     console.log('ALL E2E API & STOCK REDUCTION TESTS PASSED!');
   } finally {

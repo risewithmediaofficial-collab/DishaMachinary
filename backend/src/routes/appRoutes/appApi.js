@@ -59,6 +59,10 @@ const routerApp = (entity, controller) => {
     router.route('/product/adjust-stock').post(requirePermission('inventory.adjust'), catchErrors(controller['adjustStock']));
     router.route('/product/:id/stock-movements').get(catchErrors(controller['stockMovements']));
   }
+
+  if (entity === 'payment') {
+    router.route('/payment/mode-summary').get(catchErrors(controller['modeSummary']));
+  }
 };
 
 router.route('/dashboard/summary').get(catchErrors(dashboardController.summary));

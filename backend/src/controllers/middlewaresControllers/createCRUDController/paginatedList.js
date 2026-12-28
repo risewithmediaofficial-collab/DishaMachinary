@@ -36,12 +36,16 @@ const paginatedList = async (Model, req, res) => {
 
   const dateField = Model.schema.path('date') ? 'date' : 'created';
   const dateFilter = buildDateRangeFilter(req.query, dateField);
+  const pm = req.query.paymentMethod;
+  const methodFilter =
+    Model.modelName === 'Payment' && pm && pm !== 'all' ? { method: pm } : {};
 
   // Query the database for a list of all results
   const resultsPromise = Model.find({
     removed: false,
     ...filterCondition,
     ...dateFilter,
+    ...methodFilter,
     ...fields,
   })
     .skip(skip)
@@ -54,6 +58,7 @@ const paginatedList = async (Model, req, res) => {
     removed: false,
     ...filterCondition,
     ...dateFilter,
+    ...methodFilter,
     ...fields,
   });
 

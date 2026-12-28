@@ -27,12 +27,20 @@ const paginatedList = async (req, res) => {
 
   const filterCondition = filter && equal !== undefined ? { [filter]: equal } : {};
   const dateFilter = buildDateRangeFilter(req.query, 'date');
+  const pm = req.query.paymentMethod;
+  const methodFilter =
+    pm === 'pending'
+      ? { paymentStatus: { $in: ['unpaid', 'partially'] } }
+      : pm && pm !== 'all'
+        ? { 'paymentBreakdown.method': pm }
+        : {};
 
   // Query the database for a list of all results
   const resultsPromise = Model.find({
     removed: false,
     ...filterCondition,
     ...dateFilter,
+    ...methodFilter,
     ...fields,
   })
     .skip(skip)
@@ -46,6 +54,7 @@ const paginatedList = async (req, res) => {
     removed: false,
     ...filterCondition,
     ...dateFilter,
+    ...methodFilter,
     ...fields,
   });
 
