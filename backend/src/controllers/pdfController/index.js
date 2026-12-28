@@ -2,7 +2,6 @@ const pug = require('pug');
 const fs = require('fs');
 const path = require('path');
 const moment = require('moment');
-const puppeteer = require('puppeteer');
 const { listAllSettings, loadSettings } = require('@/middlewares/settings');
 const { getData } = require('@/middlewares/serverData');
 const useLanguage = require('@/locale/useLanguage');
@@ -179,6 +178,8 @@ exports.generatePdf = async (
         isThermal,
         qrDataUrl,
       });
+
+      const { default: puppeteer } = await import('puppeteer');
 
       const executablePath =
         process.env.PUPPETEER_EXECUTABLE_PATH ||
