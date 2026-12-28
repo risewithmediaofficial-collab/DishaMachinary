@@ -64,6 +64,10 @@ export default function ErpCrmApp() {
         >
           risewithmedia.com/contact
         </a>
+        {' · '}
+        <a href="tel:9342544648" style={{ color: '#0f172a', fontWeight: 600 }}>
+          📞 9342544648
+        </a>
       </span>
     </footer>
   );

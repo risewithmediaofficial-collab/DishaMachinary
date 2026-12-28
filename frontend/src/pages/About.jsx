@@ -16,6 +16,10 @@ const About = () => {
             <a href="https://risewithmedia.com/contact" target="_blank" rel="noopener noreferrer">
               risewithmedia.com/contact
             </a>
+            {' · '}
+            <a href="tel:9342544648" style={{ fontWeight: 600 }}>
+              📞 9342544648
+            </a>
           </p>
           <Button
             type="primary"
