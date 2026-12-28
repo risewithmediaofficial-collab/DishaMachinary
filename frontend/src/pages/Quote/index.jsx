@@ -102,7 +102,7 @@ export default function QuoteDashboard() {
       expiredDate: dayjs().add(30, 'day'),
       gstEnabled: true,
       supplyType: 'intrastate',
-      items: [{ quantity: 1, price: 0, gstRate: 18 }],
+      items: [{ quantity: 1, price: undefined, gstRate: 18 }],
     });
     setModalVisible(true);
   };
@@ -584,7 +584,7 @@ export default function QuoteDashboard() {
                         rules={[{ required: true }]}
                         style={{ marginBottom: 0 }}
                       >
-                        <InputNumber min={1} style={{ width: '100%' }} />
+                        <InputNumber min={1} placeholder="Qty" style={{ width: '100%' }} />
                       </Form.Item>
                     </Col>
                     <Col span={5}>
@@ -595,7 +595,7 @@ export default function QuoteDashboard() {
                         rules={[{ required: true }]}
                         style={{ marginBottom: 0 }}
                       >
-                        <InputNumber min={0} style={{ width: '100%' }} />
+                        <InputNumber min={0} placeholder="Enter rate" style={{ width: '100%' }} />
                       </Form.Item>
                     </Col>
                     <Col span={4}>
@@ -623,7 +623,7 @@ export default function QuoteDashboard() {
                     </Col>
                   </Row>
                 ))}
-                <Button type="dashed" onClick={() => add({ quantity: 1, price: 0, gstRate: 18 })} block icon={<PlusOutlined />} style={{ marginTop: 8 }}>
+                <Button type="dashed" onClick={() => add({ quantity: 1, price: undefined, gstRate: 18 })} block icon={<PlusOutlined />} style={{ marginTop: 8 }}>
                   + Add Another Product / Spare
                 </Button>
               </>
@@ -633,12 +633,12 @@ export default function QuoteDashboard() {
           <Row gutter={16} style={{ marginTop: 16 }}>
             <Col span={8}>
               <Form.Item label="Freight / Transport Charges (₹)" name="freight">
-                <InputNumber min={0} style={{ width: '100%' }} placeholder="0.00" />
+                <InputNumber min={0} style={{ width: '100%' }} placeholder="Enter freight charges" />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item label="Quote Discount (₹)" name="discount">
-                <InputNumber min={0} style={{ width: '100%' }} placeholder="0.00" />
+                <InputNumber min={0} style={{ width: '100%' }} placeholder="Enter discount" />
               </Form.Item>
             </Col>
             <Col span={8}>

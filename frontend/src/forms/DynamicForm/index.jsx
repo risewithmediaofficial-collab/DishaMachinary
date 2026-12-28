@@ -310,7 +310,12 @@ function FormElement({ field, feedback, setFeedback }) {
     url: <Input addonBefore="http://" autoComplete="off" placeholder="www.example.com" />,
     textarea: <TextArea rows={4} placeholder={field.placeholder || ''} />,
     email: <Input autoComplete="off" placeholder="email@example.com" />,
-    number: <InputNumber style={{ width: '100%' }} placeholder={field.placeholder || ''} />,
+    number: (
+      <InputNumber
+        style={{ width: '100%' }}
+        placeholder={field.placeholder || `Enter ${translate(field.label)}`}
+      />
+    ),
     phone: <Input style={{ width: '100%' }} placeholder="+91 98765 43210" />,
     boolean: (
       <Switch
@@ -343,7 +348,7 @@ function FormElement({ field, feedback, setFeedback }) {
         className="moneyInput"
         min={0}
         controls={false}
-        placeholder={field.placeholder || ''}
+        placeholder={field.placeholder || `Enter ${translate(field.label)}`}
         addonAfter={money.currency_position === 'after' ? money.currency_symbol : undefined}
         addonBefore={money.currency_position === 'before' ? money.currency_symbol : undefined}
       />
