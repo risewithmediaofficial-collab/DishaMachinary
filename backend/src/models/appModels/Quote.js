@@ -136,5 +136,6 @@ const quoteSchema = new mongoose.Schema({
 
 quoteSchema.index({ year: 1, number: 1 }, { unique: true, partialFilterExpression: { removed: false } });
 quoteSchema.plugin(require('mongoose-autopopulate'));
+quoteSchema.plugin(require('../plugins/syncMetadataPlugin'));
 
 module.exports = mongoose.model('Quote', quoteSchema);

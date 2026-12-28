@@ -63,4 +63,5 @@ const paymentSchema = new mongoose.Schema({
   },
 });
 paymentSchema.plugin(require('mongoose-autopopulate'));
+paymentSchema.plugin(require('../plugins/syncMetadataPlugin'));
 module.exports = mongoose.model('Payment', paymentSchema);

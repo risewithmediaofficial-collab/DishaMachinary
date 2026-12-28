@@ -128,6 +128,7 @@ const supplierSchema = new mongoose.Schema({
 });
 
 supplierSchema.plugin(require('mongoose-autopopulate'));
+supplierSchema.plugin(require('../plugins/syncMetadataPlugin'));
 supplierSchema.index({ phone: 1 });
 supplierSchema.index({ name: 'text', company: 'text', phone: 'text', gstin: 'text' });
 

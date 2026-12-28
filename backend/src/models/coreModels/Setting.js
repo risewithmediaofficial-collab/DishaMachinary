@@ -37,4 +37,5 @@ const settingSchema = new mongoose.Schema({
   },
 });
 
+settingSchema.plugin(require('../plugins/syncMetadataPlugin'));
 module.exports = mongoose.model('Setting', settingSchema);

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
 
 const Product = mongoose.model('Product');
 const StockMovement = mongoose.model('StockMovement');
@@ -15,13 +16,16 @@ const applyStockMovement = async ({
   unitCost = 0,
   consumeAvailable = false,
   createdBy,
+  session = null,
 }) => {
   const amount = Number(delta);
   if (!Number.isFinite(amount) || amount === 0) {
     throw new Error('Stock movement quantity must be a non-zero number');
   }
 
-  const currentProduct = await Product.findOne({ _id: productId, removed: false }).lean();
+  const currentProduct = await Product.findOne({ _id: productId, removed: false })
+    .session(session)
+    .lean();
   if (!currentProduct) {
     throw new Error('Product not found');
   }
@@ -43,8 +47,11 @@ const applyStockMovement = async ({
 
   const product = await Product.findOneAndUpdate(
     filter,
-    { $inc: { stockQuantity: amount }, $set: { updated: new Date() } },
-    { new: true, runValidators: true }
+    {
+      $inc: { stockQuantity: amount, version: 1 },
+      $set: { updated: new Date(), updatedAt: new Date(), syncStatus: 'pending' },
+    },
+    { new: true, runValidators: true, ...(session ? { session } : {}) }
   ).exec();
 
   if (!product) {
@@ -54,7 +61,7 @@ const applyStockMovement = async ({
   const stockBefore = Number(product.stockQuantity) - amount;
 
   try {
-    const movement = await StockMovement.create({
+    const movementDoc = {
       product: product._id,
       productName: product.name,
       sku: product.sku,
@@ -70,13 +77,31 @@ const applyStockMovement = async ({
       location,
       unitCost,
       createdBy,
+      syncStatus: 'pending',
+    };
+    const [movement] = await StockMovement.create([movementDoc], session ? { session } : {});
+
+    await enqueueOutboxEvent({
+      entityType: 'stockmovement',
+      doc: movement,
+      operation: 'create',
+      session,
     });
+    await enqueueOutboxEvent({
+      entityType: 'product',
+      doc: product,
+      operation: 'update',
+      session,
+    });
+
     return { product, movement };
   } catch (error) {
-    await Product.updateOne(
-      { _id: product._id, stockQuantity: product.stockQuantity },
-      { $inc: { stockQuantity: -amount } }
-    );
+    if (!session) {
+      await Product.updateOne(
+        { _id: product._id, stockQuantity: product.stockQuantity },
+        { $inc: { stockQuantity: -amount } }
+      );
+    }
     throw error;
   }
 };

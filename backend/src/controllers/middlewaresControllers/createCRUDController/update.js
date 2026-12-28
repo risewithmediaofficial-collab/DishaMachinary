@@ -1,17 +1,45 @@
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
+
+const SYNCABLE_MODELS = new Set([
+  'Client', 'Supplier', 'Product', 'Expense', 'Quote', 'Invoice', 'Payment', 'Setting', 'Admin',
+]);
+
 const update = async (Model, req, res) => {
-  // Find document by id and updates with the required fields
   req.body.removed = false;
-  const result = await Model.findOneAndUpdate(
-    {
-      _id: req.params.id,
-      removed: false,
-    },
-    req.body,
-    {
-      new: true, // return the new result instead of the old one
-      runValidators: true,
+  const updateBody = { ...req.body };
+  delete updateBody.version;
+  delete updateBody._id;
+
+  const result = await runInTransaction(async (session) => {
+    const updated = await Model.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        removed: false,
+      },
+      {
+        $set: { ...updateBody, syncStatus: 'pending', updatedAt: new Date() },
+        $inc: { version: 1 },
+      },
+      {
+        new: true,
+        runValidators: true,
+        ...(session ? { session } : {}),
+      }
+    ).exec();
+
+    if (updated && SYNCABLE_MODELS.has(Model.modelName)) {
+      await enqueueOutboxEvent({
+        entityType: Model.modelName.toLowerCase(),
+        doc: updated,
+        operation: 'update',
+        terminalId: req.headers['x-terminal-id'],
+        session,
+      });
     }
-  ).exec();
+    return updated;
+  });
+
   if (!result) {
     return res.status(404).json({
       success: false,

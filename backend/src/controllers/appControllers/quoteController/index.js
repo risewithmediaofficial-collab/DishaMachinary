@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 const createCRUDController = require('@/controllers/middlewaresControllers/createCRUDController');
 const { generatePdf } = require('@/controllers/pdfController');
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { getNextSequence } = require('@/services/counterService');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
 
 const Quote = mongoose.model('Quote');
 const Invoice = mongoose.model('Invoice');
@@ -83,8 +86,6 @@ methods.create = async (req, res) => {
   }
 
   const currentYear = new Date().getFullYear();
-  const lastQuote = await Quote.findOne({ year: currentYear }).sort({ number: -1 }).exec();
-  const nextNumber = lastQuote && lastQuote.number ? lastQuote.number + 1 : 1;
 
   const quoteDate = date ? new Date(date) : new Date();
   const quoteExpDate = expiredDate ? new Date(expiredDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
@@ -94,33 +95,57 @@ methods.create = async (req, res) => {
 
   const calc = calculateQuoteTotals(items, isGst, resolvedSupplyType, discount || 0);
 
-  const newQuote = new Quote({
-    number: nextNumber,
-    year: currentYear,
-    date: quoteDate,
-    expiredDate: quoteExpDate,
-    client,
-    items: calc.items,
-    subTotal: calc.subTotal,
-    taxTotal: calc.taxTotal,
-    cgstTotal: calc.cgstTotal,
-    sgstTotal: calc.sgstTotal,
-    igstTotal: calc.igstTotal,
-    total: calc.total + Number(freight || 0),
-    freight: Number(freight || 0),
-    discount: Number(discount || 0),
-    gstEnabled: isGst,
-    supplyType: resolvedSupplyType,
-    buyerState: buyerState || 'Tamil Nadu',
-    buyerGstin: buyerGstin || '',
-    notes: notes || '',
-    vehicleNo: vehicleNo || '',
-    transport: transport || '',
-    status: req.body.status || 'draft',
-    createdBy: req.admin?._id,
+  const result = await runInTransaction(async (session) => {
+    const nextNumber = await getNextSequence({
+      entity: 'quote',
+      year: currentYear,
+      session,
+      seedFromModel: 'Quote',
+    });
+
+    const [saved] = await Quote.create(
+      [
+        {
+          number: nextNumber,
+          year: currentYear,
+          date: quoteDate,
+          expiredDate: quoteExpDate,
+          client,
+          items: calc.items,
+          subTotal: calc.subTotal,
+          taxTotal: calc.taxTotal,
+          cgstTotal: calc.cgstTotal,
+          sgstTotal: calc.sgstTotal,
+          igstTotal: calc.igstTotal,
+          total: calc.total + Number(freight || 0),
+          freight: Number(freight || 0),
+          discount: Number(discount || 0),
+          gstEnabled: isGst,
+          supplyType: resolvedSupplyType,
+          buyerState: buyerState || 'Tamil Nadu',
+          buyerGstin: buyerGstin || '',
+          notes: notes || '',
+          vehicleNo: vehicleNo || '',
+          transport: transport || '',
+          status: req.body.status || 'draft',
+          createdBy: req.admin?._id,
+          syncStatus: 'pending',
+        },
+      ],
+      session ? { session } : {}
+    );
+
+    await enqueueOutboxEvent({
+      entityType: 'quote',
+      doc: saved,
+      operation: 'create',
+      terminalId: req.headers['x-terminal-id'],
+      session,
+    });
+
+    return saved;
   });
 
-  const result = await newQuote.save();
   return res.status(200).json({
     success: true,
     result,
@@ -130,7 +155,9 @@ methods.create = async (req, res) => {
 
 methods.update = async (req, res) => {
   const { items, gstEnabled, discount, supplyType, freight } = req.body;
-  let updateData = { ...req.body, updated: new Date() };
+  let updateData = { ...req.body, updated: new Date(), updatedAt: new Date(), syncStatus: 'pending' };
+  delete updateData._id;
+  delete updateData.version;
 
   if (items && Array.isArray(items)) {
     const isGst = Boolean(gstEnabled);
@@ -148,11 +175,24 @@ methods.update = async (req, res) => {
     };
   }
 
-  const result = await Quote.findOneAndUpdate(
-    { _id: req.params.id, removed: false },
-    { $set: updateData },
-    { new: true, runValidators: true }
-  ).exec();
+  const result = await runInTransaction(async (session) => {
+    const updated = await Quote.findOneAndUpdate(
+      { _id: req.params.id, removed: false },
+      { $set: updateData, $inc: { version: 1 } },
+      { new: true, runValidators: true, ...(session ? { session } : {}) }
+    ).exec();
+
+    if (updated) {
+      await enqueueOutboxEvent({
+        entityType: 'quote',
+        doc: updated,
+        operation: 'update',
+        terminalId: req.headers['x-terminal-id'],
+        session,
+      });
+    }
+    return updated;
+  });
 
   if (!result) {
     return res.status(404).json({ success: false, result: null, message: 'Quotation not found' });
@@ -180,8 +220,6 @@ methods.convert = async (req, res) => {
   }
 
   const currentYear = new Date().getFullYear();
-  const lastInvoice = await Invoice.findOne({ year: currentYear }).sort({ number: -1 }).exec();
-  const nextInvoiceNumber = lastInvoice && lastInvoice.number ? lastInvoice.number + 1 : 1;
 
   const invoiceItems = quote.items.map((item) => ({
     product: item.product,
@@ -203,48 +241,81 @@ methods.convert = async (req, res) => {
     netTotal: item.netTotal,
   }));
 
-  const invoice = new Invoice({
-    number: nextInvoiceNumber,
-    year: currentYear,
-    date: new Date(),
-    expiredDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    client: quote.client,
-    converted: {
-      from: 'quote',
-      quote: quote._id,
-    },
-    items: invoiceItems,
-    subTotal: quote.subTotal,
-    taxTotal: quote.taxTotal,
-    gstEnabled: quote.gstEnabled,
-    supplyType: quote.supplyType,
-    sellerState: quote.sellerState || 'Tamil Nadu',
-    sellerGstin: quote.sellerGstin || '',
-    buyerState: quote.buyerState || 'Tamil Nadu',
-    buyerGstin: quote.buyerGstin || '',
-    cgstTotal: quote.cgstTotal,
-    sgstTotal: quote.sgstTotal,
-    igstTotal: quote.igstTotal,
-    freight: quote.freight || 0,
-    vehicleNo: quote.vehicleNo || '',
-    transport: quote.transport || '',
-    total: quote.total,
-    currency: quote.currency || 'INR',
-    discount: quote.discount || 0,
-    credit: 0,
-    paymentStatus: 'unpaid',
-    status: 'draft',
-    notes: `Converted from Quotation #${quote.number}/${quote.year}. ${quote.notes || ''}`.trim(),
-    createdBy: req.admin?._id,
+  const savedInvoice = await runInTransaction(async (session) => {
+    const nextInvoiceNumber = await getNextSequence({
+      entity: 'invoice',
+      year: currentYear,
+      session,
+      seedFromModel: 'Invoice',
+    });
+
+    const [createdInv] = await Invoice.create(
+      [
+        {
+          number: nextInvoiceNumber,
+          year: currentYear,
+          date: new Date(),
+          expiredDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          client: quote.client,
+          converted: {
+            from: 'quote',
+            quote: quote._id,
+          },
+          items: invoiceItems,
+          subTotal: quote.subTotal,
+          taxTotal: quote.taxTotal,
+          gstEnabled: quote.gstEnabled,
+          supplyType: quote.supplyType,
+          sellerState: quote.sellerState || 'Tamil Nadu',
+          sellerGstin: quote.sellerGstin || '',
+          buyerState: quote.buyerState || 'Tamil Nadu',
+          buyerGstin: quote.buyerGstin || '',
+          cgstTotal: quote.cgstTotal,
+          sgstTotal: quote.sgstTotal,
+          igstTotal: quote.igstTotal,
+          freight: quote.freight || 0,
+          vehicleNo: quote.vehicleNo || '',
+          transport: quote.transport || '',
+          total: quote.total,
+          currency: quote.currency || 'INR',
+          discount: quote.discount || 0,
+          credit: 0,
+          paymentStatus: 'unpaid',
+          status: 'draft',
+          notes: `Converted from Quotation #${quote.number}/${quote.year}. ${quote.notes || ''}`.trim(),
+          createdBy: req.admin?._id,
+          syncStatus: 'pending',
+        },
+      ],
+      session ? { session } : {}
+    );
+
+    quote.isConverted = true;
+    quote.convertedToInvoice = createdInv._id;
+    quote.status = 'converted';
+    quote.syncStatus = 'pending';
+    quote.version = Number(quote.version || 1) + 1;
+    quote.updated = new Date();
+    await quote.save(session ? { session } : {});
+
+    await enqueueOutboxEvent({
+      entityType: 'invoice',
+      doc: createdInv,
+      operation: 'create',
+      terminalId: req.headers['x-terminal-id'],
+      session,
+    });
+    await enqueueOutboxEvent({
+      entityType: 'quote',
+      doc: quote,
+      operation: 'convert',
+      dependencies: [createdInv.syncId],
+      terminalId: req.headers['x-terminal-id'],
+      session,
+    });
+
+    return createdInv;
   });
-
-  const savedInvoice = await invoice.save();
-
-  quote.isConverted = true;
-  quote.convertedToInvoice = savedInvoice._id;
-  quote.status = 'converted';
-  quote.updated = new Date();
-  await quote.save();
 
   return res.status(200).json({
     success: true,

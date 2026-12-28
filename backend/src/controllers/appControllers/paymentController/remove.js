@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
 
 const Model = mongoose.model('Payment');
 const Invoice = mongoose.model('Invoice');
@@ -21,24 +23,36 @@ const remove = async (req, res) => {
   const paymentAmount = Number(previousPayment.amount || 0);
   const invoiceId = previousPayment.invoice?._id || previousPayment.invoice;
 
-  // Soft delete payment
-  const result = await Model.findOneAndUpdate(
-    { _id: req.params.id, removed: false },
-    {
-      $set: {
-        removed: true,
-        status: 'reversed',
-        reversedAt: new Date(),
-        reversalReason: reason,
+  const result = await runInTransaction(async (session) => {
+    const updatedPayment = await Model.findOneAndUpdate(
+      { _id: req.params.id, removed: false },
+      {
+        $set: {
+          removed: true,
+          deletedAt: new Date(),
+          status: 'reversed',
+          reversedAt: new Date(),
+          reversalReason: reason,
+          syncStatus: 'pending',
+          updatedAt: new Date(),
+        },
+        $inc: { version: 1 },
       },
-    },
-    { new: true }
-  ).exec();
+      { new: true, ...(session ? { session } : {}) }
+    ).exec();
 
-  // If linked to an invoice, deduct credit and update invoice paymentStatus
-  if (invoiceId) {
-    try {
-      const invoice = await Invoice.findOne({ _id: invoiceId, removed: false });
+    if (updatedPayment) {
+      await enqueueOutboxEvent({
+        entityType: 'payment',
+        doc: updatedPayment,
+        operation: 'reverse',
+        terminalId: req.headers['x-terminal-id'],
+        session,
+      });
+    }
+
+    if (invoiceId) {
+      const invoice = await Invoice.findOne({ _id: invoiceId, removed: false }).session(session);
       if (invoice) {
         const currentCredit = Number(invoice.credit || 0);
         const newCredit = Math.max(0, currentCredit - paymentAmount);
@@ -49,34 +63,48 @@ const remove = async (req, res) => {
         const newPaymentStatus =
           newCredit >= netPayable ? 'paid' : newCredit > 0 ? 'partially' : 'unpaid';
 
-        await Invoice.updateOne(
+        const updatedInvoice = await Invoice.findOneAndUpdate(
           { _id: invoiceId },
           {
             $set: {
               credit: newCredit,
               paymentStatus: newPaymentStatus,
+              syncStatus: 'pending',
+              updatedAt: new Date(),
             },
+            $inc: { version: 1 },
             $pull: { payment: previousPayment._id },
-          }
+          },
+          { new: true, ...(session ? { session } : {}) }
         );
+        if (updatedInvoice) {
+          await enqueueOutboxEvent({
+            entityType: 'invoice',
+            doc: updatedInvoice,
+            operation: 'update',
+            terminalId: req.headers['x-terminal-id'],
+            session,
+          });
+        }
       }
-    } catch (invError) {
-      console.error('Warning: could not update invoice credit on payment delete:', invError.message);
     }
-  }
 
-  try {
-    await mongoose.model('AuditLog').create({
-      user: req.admin._id,
-      action: 'payment.delete',
-      entity: 'Payment',
-      entityId: previousPayment._id,
-      reason,
-      changes: { amount: paymentAmount, invoice: invoiceId },
-    });
-  } catch (e) {
-    // Non-blocking
-  }
+    await mongoose.model('AuditLog').create(
+      [
+        {
+          user: req.admin._id,
+          action: 'payment.delete',
+          entity: 'Payment',
+          entityId: previousPayment._id,
+          reason,
+          changes: { amount: paymentAmount, invoice: invoiceId },
+        },
+      ],
+      session ? { session } : {}
+    );
+
+    return updatedPayment;
+  });
 
   return res.status(200).json({
     success: true,

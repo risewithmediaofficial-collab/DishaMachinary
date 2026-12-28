@@ -34,4 +34,5 @@ const adminSchema = new Schema({
   },
 });
 
+adminSchema.plugin(require('../plugins/syncMetadataPlugin'));
 module.exports = mongoose.model('Admin', adminSchema);

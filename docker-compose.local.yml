@@ -1,0 +1,96 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: disha_local_mongodb
+    restart: always
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - local-mongo-data:/data/db
+    networks:
+      - disha-local-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: disha_local_backend
+    restart: always
+    ports:
+      - "${BACKEND_PORT:-5001}:5000"
+    environment:
+      - PORT=5000
+      - HOST=0.0.0.0
+      - NODE_ENV=production
+      - APP_MODE=local
+      - BRANCH_ID=${BRANCH_ID:-SHOP-001}
+      - TERMINAL_ID=${TERMINAL_ID:-POS-1}
+      - DATABASE=mongodb://mongodb:27017/disha-machinary?replicaSet=rs0
+      - ATLAS_URI=${ATLAS_URI:-}
+      - CLOUD_SYNC_URL=${CLOUD_SYNC_URL:-}
+      - SYNC_SHARED_SECRET=${SYNC_SHARED_SECRET:-}
+      - JWT_SECRET=${JWT_SECRET:-disha_machinary_local_secret_jwt_key_2026}
+      - DISABLE_EMBEDDED_SYNC_WORKER=true
+      - OPENSSL_CONF=/dev/null
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - local-backend-uploads:/app/src/public/uploads
+      - local-backend-downloads:/app/src/public/download
+    networks:
+      - disha-local-net
+
+  sync-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: disha_local_sync_worker
+    restart: always
+    command: ["npm", "run", "sync-worker"]
+    environment:
+      - NODE_ENV=production
+      - APP_MODE=local
+      - BRANCH_ID=${BRANCH_ID:-SHOP-001}
+      - TERMINAL_ID=${TERMINAL_ID:-POS-1}
+      - DATABASE=mongodb://mongodb:27017/disha-machinary?replicaSet=rs0
+      - ATLAS_URI=${ATLAS_URI:-}
+      - CLOUD_SYNC_URL=${CLOUD_SYNC_URL:-}
+      - SYNC_SHARED_SECRET=${SYNC_SHARED_SECRET:-}
+      - SYNC_INTERVAL_MS=15000
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - disha-local-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: disha_local_frontend
+    restart: always
+    ports:
+      - "${FRONTEND_PORT:-97}:80"
+    depends_on:
+      - backend
+    networks:
+      - disha-local-net
+
+volumes:
+  local-mongo-data:
+    driver: local
+  local-backend-uploads:
+    driver: local
+  local-backend-downloads:
+    driver: local
+
+networks:
+  disha-local-net:
+    driver: bridge

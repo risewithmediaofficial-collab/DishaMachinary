@@ -28,6 +28,7 @@ import {
   FilterOutlined,
   ReconciliationOutlined,
   ShoppingCartOutlined,
+  CloudSyncOutlined,
 } from '@ant-design/icons';
 
 const { Sider } = Layout;
@@ -107,6 +108,11 @@ function Sidebar({ collapsible, isMobile = false, onItemClick }) {
       key: 'expense',
       icon: <CreditCardOutlined />,
       label: <Link to={'/expense'}>Expenses</Link>,
+    },
+    {
+      key: 'sync',
+      icon: <CloudSyncOutlined />,
+      label: <Link to={'/sync'}>Cloud Sync</Link>,
     },
     {
       key: 'generalSettings',

@@ -1,19 +1,41 @@
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
+
+const SYNCABLE_MODELS = new Set([
+  'Client', 'Supplier', 'Product', 'Expense', 'Quote', 'Invoice', 'Payment', 'Setting', 'Admin',
+]);
+
 const remove = async (Model, req, res) => {
-  // Find the document by id and delete it
-  let updates = {
-    removed: true,
-  };
-  // Find the document by id and delete it
-  const result = await Model.findOneAndUpdate(
-    {
-      _id: req.params.id,
-    },
-    { $set: updates },
-    {
-      new: true, // return the new result instead of the old one
+  const result = await runInTransaction(async (session) => {
+    const deleted = await Model.findOneAndUpdate(
+      { _id: req.params.id },
+      {
+        $set: {
+          removed: true,
+          deletedAt: new Date(),
+          syncStatus: 'pending',
+          updatedAt: new Date(),
+        },
+        $inc: { version: 1 },
+      },
+      {
+        new: true,
+        ...(session ? { session } : {}),
+      }
+    ).exec();
+
+    if (deleted && SYNCABLE_MODELS.has(Model.modelName)) {
+      await enqueueOutboxEvent({
+        entityType: Model.modelName.toLowerCase(),
+        doc: deleted,
+        operation: 'delete',
+        terminalId: req.headers['x-terminal-id'],
+        session,
+      });
     }
-  ).exec();
-  // If no results found, return document not found
+    return deleted;
+  });
+
   if (!result) {
     return res.status(404).json({
       success: false,

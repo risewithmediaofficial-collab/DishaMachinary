@@ -1,13 +1,14 @@
 const mongoose = require('mongoose');
 const { applyStockMovement } = require('../productController/stockService');
 
-const applyInvoiceStock = async ({ invoiceId, items, direction, createdBy }) => {
+const applyInvoiceStock = async ({ invoiceId, items, direction, createdBy, session = null }) => {
   const applied = [];
   try {
     const Product = mongoose.model('Product');
     const productIds = items.filter((item) => item.product).map((item) => item.product);
     const products = await Product.find({ _id: { $in: productIds }, removed: false })
       .select('_id itemType packageComponents trackInventory')
+      .session(session)
       .lean();
     const productMap = new Map(products.map((product) => [String(product._id), product]));
     const requirements = new Map();
@@ -43,24 +44,27 @@ const applyInvoiceStock = async ({ invoiceId, items, direction, createdBy }) => 
         note: direction < 0 ? 'Invoice posted' : 'Invoice reversed',
         consumeAvailable: direction < 0,
         createdBy,
+        session,
       });
       applied.push({ productId, delta });
     }
   } catch (error) {
-    for (const movement of applied.reverse()) {
-      try {
-        await applyStockMovement({
-          productId: movement.productId,
-          delta: -movement.delta,
-          type: movement.delta < 0 ? 'return' : 'sale',
-          referenceType: 'invoice',
-          reference: invoiceId,
-          note: 'Compensation after incomplete invoice stock update',
-          consumeAvailable: false,
-          createdBy,
-        });
-      } catch (rollbackError) {
-        console.error(`Failed to roll back invoice stock movement: ${rollbackError.message}`);
+    if (!session) {
+      for (const movement of applied.reverse()) {
+        try {
+          await applyStockMovement({
+            productId: movement.productId,
+            delta: -movement.delta,
+            type: movement.delta < 0 ? 'return' : 'sale',
+            referenceType: 'invoice',
+            reference: invoiceId,
+            note: 'Compensation after incomplete invoice stock update',
+            consumeAvailable: false,
+            createdBy,
+          });
+        } catch (rollbackError) {
+          console.error(`Failed to roll back invoice stock movement: ${rollbackError.message}`);
+        }
       }
     }
     throw error;

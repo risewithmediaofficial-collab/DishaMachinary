@@ -34,10 +34,19 @@ async function startServer() {
   const autoInitDatabase = require('./setup/autoInitDatabase');
   await autoInitDatabase();
 
+  const { checkTransactionSupport } = require('./utils/dbTransaction');
+  await checkTransactionSupport();
+
   const app = require('./app');
-  app.set('port', process.env.PORT || 8888);
-  const server = app.listen(app.get('port'), () => {
-    console.log(`Express running → On PORT : ${server.address().port}`);
+  const port = process.env.PORT || 8888;
+  const host = process.env.HOST || '0.0.0.0';
+  app.set('port', port);
+  const server = app.listen(port, host, () => {
+    console.log(`Express running → http://${host}:${server.address().port} [mode=${process.env.APP_MODE || 'local'}]`);
+    if (process.env.DISABLE_EMBEDDED_SYNC_WORKER !== 'true') {
+      const { startSyncWorker } = require('./services/syncWorker');
+      startSyncWorker();
+    }
   });
 }
 

@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 
 const cors = require('cors');
@@ -13,6 +15,7 @@ const adminAuth = require('./controllers/coreControllers/adminAuth');
 
 const errorHandlers = require('./handlers/errorHandlers');
 const erpApiRouter = require('./routes/appRoutes/appApi');
+const syncApiRouter = require('./routes/syncRoutes/syncApi');
 
 const fileUpload = require('express-fileupload');
 // create our Express app
@@ -36,11 +39,38 @@ app.use(compression());
 
 // Here our API Routes
 
+app.get('/api/health', (req, res) => {
+  const mongoose = require('mongoose');
+  res.status(200).json({
+    success: true,
+    status: 'ok',
+    mode: process.env.APP_MODE || 'local',
+    branchId: process.env.BRANCH_ID || 'SHOP-001',
+    dbReady: mongoose.connection.readyState === 1,
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.use('/api', coreAuthRouter);
+app.use('/api', syncApiRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
 app.use('/api', adminAuth.isValidAuthToken, erpApiRouter);
 app.use('/download', coreDownloadRouter);
 app.use('/public', corePublicRouter);
+
+// Serve built React frontend locally when running in standalone local mode
+const localFrontendDist = process.env.FRONTEND_DIST_PATH
+  ? path.resolve(process.env.FRONTEND_DIST_PATH)
+  : path.resolve(__dirname, '../../frontend/dist');
+if ((process.env.APP_MODE || 'local').toLowerCase() === 'local' && fs.existsSync(path.join(localFrontendDist, 'index.html'))) {
+  app.use(express.static(localFrontendDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/download') || req.path.startsWith('/public')) {
+      return next();
+    }
+    return res.sendFile(path.join(localFrontendDist, 'index.html'));
+  });
+}
 
 // If that above routes didnt work, we 404 them and forward to error handler
 app.use(errorHandlers.notFound);

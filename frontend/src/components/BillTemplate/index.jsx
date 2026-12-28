@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import dayjs from 'dayjs';
 import { Button, Tooltip, message } from 'antd';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   PrinterOutlined,
   FilePdfOutlined,
@@ -462,11 +463,7 @@ export default function BillViewer({
               {!isQuote && (
                 <div className="disha-bottom-center">
                   <div className="disha-qr-box">
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=115x115&data=${encodeURIComponent(upiQrString)}`}
-                      alt="UPI QR Code"
-                      className="disha-qr-img"
-                    />
+                    <QRCodeSVG value={upiQrString} size={95} level="M" className="disha-qr-img" />
                     <div className="disha-qr-text">Scan & Pay via UPI</div>
                   </div>
                 </div>
@@ -595,11 +592,7 @@ export default function BillViewer({
 
           {!isQuote && (
             <div className="thermal-center" style={{ marginTop: 12 }}>
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=95x95&data=${encodeURIComponent(upiQrString)}`}
-                alt="UPI QR Code"
-                style={{ width: 85, height: 85 }}
-              />
+              <QRCodeSVG value={upiQrString} size={85} level="M" />
               <div style={{ fontSize: 9, marginTop: 4 }}>Scan & Pay: {company.upi}</div>
             </div>
           )}

@@ -224,8 +224,7 @@ html
     - var items = model.items || [];
     - var dateFormatted = moment(model.date).format('DD/MM/YYYY');
     - var upiId = settings.company_upi || '9751117889@federal';
-    - var upiUrl = 'upi://pay?pa=' + upiId + '&pn=' + encodeURIComponent(settings.company_name || 'DISHA MACHINERY') + '&am=' + Number(model.total || 0).toFixed(2) + '&cu=INR';
-    - var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(upiUrl);
+    - var qrUrl = qrDataUrl || '';
 
     .bill-outer
       .top-bar
@@ -338,8 +337,12 @@ html
           .terms-line 1. Goods Once sold Cannot be taken back
 
         .bottom-center
-          img.qr-img(src=qrUrl alt="UPI QR")
-          div(style="font-size: 8px; font-weight: 700; color: #1e40af; margin-top: 2px;") Scan & Pay via UPI
+          if qrUrl
+            img.qr-img(src=qrUrl alt="UPI QR")
+            div(style="font-size: 8px; font-weight: 700; color: #1e40af; margin-top: 2px;") Scan & Pay via UPI
+          else
+            div(style="font-size: 9px; font-weight: 700; color: #1e40af; text-align: center;") UPI ID
+            div(style="font-size: 9px; font-weight: 600; color: #0f172a; margin-top: 2px;") #{upiId}
 
         .bottom-right
           .calc-row

@@ -539,13 +539,9 @@ export function generateA4Html(invoice, companySettings = {}, entity = 'invoice'
       ${
         !isQuote
           ? `
-      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 1px dashed #000; border-right: 1px dashed #000;">
-        <img
-          src="https://api.qrserver.com/v1/create-qr-code/?size=105x105&data=${encodeURIComponent(upiQrString)}"
-          alt="UPI QR"
-          style="width: 95px; height: 95px;"
-        />
-        <div style="font-size: 8.5px; font-weight: 700; margin-top: 3px; color: #1e40af;">Scan & Pay via UPI</div>
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 1px dashed #000; border-right: 1px dashed #000; padding: 4px;">
+        <div style="font-size: 9px; font-weight: 700; color: #1e40af;">UPI Payment</div>
+        <div style="font-size: 9.5px; font-weight: 700; color: #0f172a; margin-top: 2px;">${company.upi}</div>
       </div>
       `
           : ''

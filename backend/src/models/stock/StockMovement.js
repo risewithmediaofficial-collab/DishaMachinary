@@ -26,6 +26,7 @@ const stockMovementSchema = new mongoose.Schema(
   { versionKey: false }
 );
 
+stockMovementSchema.plugin(require('../plugins/syncMetadataPlugin'));
 stockMovementSchema.index({ product: 1, created: -1 });
 stockMovementSchema.index({ referenceType: 1, reference: 1 });
 

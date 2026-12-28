@@ -27,6 +27,7 @@ const Expense = lazy(() => import('@/pages/Expense'));
 const Settings = lazy(() => import('@/pages/Settings/Settings'));
 
 const Profile = lazy(() => import('@/pages/Profile'));
+const SyncDashboard = lazy(() => import('@/pages/SyncDashboard'));
 
 const About = lazy(() => import('@/pages/About'));
 
@@ -120,6 +121,10 @@ let routes = {
     {
       path: '/profile',
       element: <Profile />,
+    },
+    {
+      path: '/sync',
+      element: <SyncDashboard />,
     },
     {
       path: '*',

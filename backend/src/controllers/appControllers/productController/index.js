@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const createCRUDController = require('@/controllers/middlewaresControllers/createCRUDController');
 const { applyStockMovement } = require('./stockService');
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
 
 const Product = mongoose.model('Product');
 const StockMovement = mongoose.model('StockMovement');
@@ -28,29 +30,44 @@ methods.create = async (req, res) => {
       message: 'Opening stock cannot be set for a non-stock service',
     });
   }
-  const product = await new Product({
-    ...body,
-    createdBy: req.admin._id,
-    trackInventory,
-    stockQuantity: 0,
-    removed: false,
-  }).save();
 
-  try {
+  const product = await runInTransaction(async (session) => {
+    const [created] = await Product.create(
+      [
+        {
+          ...body,
+          createdBy: req.admin._id,
+          trackInventory,
+          stockQuantity: 0,
+          removed: false,
+          syncStatus: 'pending',
+        },
+      ],
+      session ? { session } : {}
+    );
+
+    await enqueueOutboxEvent({
+      entityType: 'product',
+      doc: created,
+      operation: 'create',
+      terminalId: req.headers['x-terminal-id'],
+      session,
+    });
+
     if (openingStock > 0) {
       await applyStockMovement({
-        productId: product._id,
+        productId: created._id,
         delta: openingStock,
         type: 'opening',
         referenceType: 'opening',
         note: 'Opening stock',
         createdBy: req.admin._id,
+        session,
       });
     }
-  } catch (error) {
-    await Product.deleteOne({ _id: product._id });
-    throw error;
-  }
+
+    return created;
+  });
 
   const result = await Product.findById(product._id).exec();
   return res.status(200).json({ success: true, result, message: 'Product created successfully' });

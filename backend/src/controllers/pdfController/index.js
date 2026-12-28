@@ -156,6 +156,18 @@ exports.generatePdf = async (
       const templateName = isThermal && modelName.toLowerCase() === 'invoice' ? 'InvoiceThermal' : modelName;
       const templatePath = path.join(__dirname, '../../pdf', `${templateName}.pug`);
 
+      let qrDataUrl = '';
+      if (modelName.toLowerCase() === 'invoice') {
+        try {
+          const QRCode = require('qrcode');
+          const upiId = settings.company_upi || '9751117889@federal';
+          const upiUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(settings.company_name || 'DISHA MACHINERY')}&am=${Number(result.total || 0).toFixed(2)}&cu=INR`;
+          qrDataUrl = await QRCode.toDataURL(upiUrl, { width: 110, margin: 1 });
+        } catch (qrErr) {
+          qrDataUrl = '';
+        }
+      }
+
       const htmlContent = pug.renderFile(templatePath, {
         model: result,
         settings,
@@ -165,6 +177,7 @@ exports.generatePdf = async (
         moment: moment,
         numberToWords,
         isThermal,
+        qrDataUrl,
       });
 
       const executablePath =
@@ -182,7 +195,7 @@ exports.generatePdf = async (
         ],
       });
       const page = await browser.newPage();
-      await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
+      await page.setContent(htmlContent, { waitUntil: 'domcontentloaded' });
 
       if (isThermal) {
         await page.pdf({

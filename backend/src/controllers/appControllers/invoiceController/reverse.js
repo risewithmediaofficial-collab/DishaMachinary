@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 const { applyInvoiceStock } = require('./invoiceStock');
+const { runInTransaction } = require('@/utils/dbTransaction');
+const { enqueueOutboxEvent } = require('@/services/syncOutboxService');
 
 const reverse = async (req, res) => {
   const Invoice = mongoose.model('Invoice');
@@ -28,25 +30,45 @@ const reverse = async (req, res) => {
   }
 
   try {
-    await applyInvoiceStock({
-      invoiceId: invoice._id,
-      items: invoice.items,
-      direction: 1,
-      createdBy: req.admin._id,
+    await runInTransaction(async (session) => {
+      await applyInvoiceStock({
+        invoiceId: invoice._id,
+        items: invoice.items,
+        direction: 1,
+        createdBy: req.admin._id,
+        session,
+      });
+      invoice.status = 'reversed';
+      invoice.stockDeducted = false;
+      invoice.syncStatus = 'pending';
+      invoice.version = Number(invoice.version || 1) + 1;
+      invoice.notes = [invoice.notes, `Reversed: ${reason}`].filter(Boolean).join('\n');
+      invoice.updated = new Date();
+      await invoice.save(session ? { session } : {});
+
+      await mongoose.model('AuditLog').create(
+        [
+          {
+            user: req.admin._id,
+            action: 'invoice.reverse',
+            entity: 'Invoice',
+            entityId: invoice._id,
+            reason,
+            changes: { number: invoice.number, year: invoice.year, total: invoice.total },
+          },
+        ],
+        session ? { session } : {}
+      );
+
+      await enqueueOutboxEvent({
+        entityType: 'invoice',
+        doc: invoice,
+        operation: 'reverse',
+        terminalId: req.headers['x-terminal-id'],
+        session,
+      });
     });
-    invoice.status = 'reversed';
-    invoice.stockDeducted = false;
-    invoice.notes = [invoice.notes, `Reversed: ${reason}`].filter(Boolean).join('\n');
-    invoice.updated = new Date();
-    await invoice.save();
-    await mongoose.model('AuditLog').create({
-      user: req.admin._id,
-      action: 'invoice.reverse',
-      entity: 'Invoice',
-      entityId: invoice._id,
-      reason,
-      changes: { number: invoice.number, year: invoice.year, total: invoice.total },
-    });
+
     return res.status(200).json({ success: true, result: invoice, message: 'Invoice reversed and stock restored' });
   } catch (error) {
     await Invoice.updateOne({ _id: invoice._id, status: 'reversing' }, { $set: { status: 'posted' } });

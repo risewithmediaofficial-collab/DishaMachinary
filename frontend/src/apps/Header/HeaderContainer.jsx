@@ -10,6 +10,7 @@ import useResponsive from '@/hooks/useResponsive';
 import { useAppContext } from '@/context/appContext';
 
 import UpgradeButton from './UpgradeButton';
+import SyncStatusBadge from '@/components/SyncStatusBadge';
 
 export default function HeaderContent() {
   const currentAdmin = useSelector(selectCurrentAdmin);
@@ -135,6 +136,7 @@ export default function HeaderContent() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <SyncStatusBadge />
         <UpgradeButton />
         <Dropdown
           menu={{

@@ -196,4 +196,5 @@ const invoiceSchema = new mongoose.Schema({
 invoiceSchema.index({ year: 1, number: 1 }, { unique: true, partialFilterExpression: { removed: false } });
 
 invoiceSchema.plugin(require('mongoose-autopopulate'));
+invoiceSchema.plugin(require('../plugins/syncMetadataPlugin'));
 module.exports = mongoose.model('Invoice', invoiceSchema);

@@ -214,9 +214,6 @@ html
     - var items = model.items || [];
     - var dateFormatted = moment(model.date).format('DD/MM/YYYY');
     - var expDateFormatted = moment(model.expiredDate).format('DD/MM/YYYY');
-    - var upiId = settings.company_upi || '9751117889@federal';
-    - var upiUrl = 'upi://pay?pa=' + upiId + '&pn=' + encodeURIComponent(settings.company_name || 'DISHA MACHINERY') + '&am=' + Number(model.total || 0).toFixed(2) + '&cu=INR';
-    - var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(upiUrl);
 
     .bill-outer
       .top-bar

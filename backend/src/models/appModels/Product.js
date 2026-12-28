@@ -138,6 +138,7 @@ const productSchema = new mongoose.Schema(
 );
 
 productSchema.plugin(require('mongoose-autopopulate'));
+productSchema.plugin(require('../plugins/syncMetadataPlugin'));
 productSchema.index({ name: 1 });
 productSchema.index({ supplier: 1 });
 productSchema.index({ modelNumber: 1 });

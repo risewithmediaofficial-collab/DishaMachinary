@@ -20,5 +20,6 @@ const expenseSchema = new mongoose.Schema(
   { versionKey: false }
 );
 
+expenseSchema.plugin(require('../plugins/syncMetadataPlugin'));
 expenseSchema.index({ date: -1, category: 1 });
 module.exports = mongoose.model('Expense', expenseSchema);
