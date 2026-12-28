@@ -128,6 +128,17 @@ export default function BillViewer({
   const docNumberDisplay = isQuote
     ? (formattedInvoiceNo.startsWith('QT-') ? formattedInvoiceNo : `QT-${formattedInvoiceNo}`)
     : formattedInvoiceNo;
+  const paidAmount = Number(invoice.credit ?? invoice.paidNow ?? 0);
+  const netPayable = Math.max(0, Number(invoice.total || 0) - Number(invoice.discount || 0));
+  const dueAmount = Math.max(0, Number((netPayable - paidAmount).toFixed(2)));
+  const breakdownList = Array.isArray(invoice.paymentBreakdown) && invoice.paymentBreakdown.length > 0
+    ? invoice.paymentBreakdown
+    : paidAmount > 0
+      ? [{ method: invoice.paymentMethod || 'cash', amount: paidAmount }]
+      : [];
+  const paymentSummaryText = breakdownList.length > 0
+    ? breakdownList.map((b) => `${String(b.method || 'cash').replace('_', ' ').toUpperCase()}: ₹${Number(b.amount || 0).toFixed(2)}`).join(' + ')
+    : 'Pending / Credit';
   const primaryMobile = (company.phone || '9751117889').split('/')[0].trim();
   const upiQrString = `upi://pay?pa=${company.upi}&pn=${encodeURIComponent(company.name)}&am=${Number(invoice.total || 0).toFixed(2)}&cu=INR&tn=Bill%20${encodeURIComponent(formattedInvoiceNo)}`;
 
@@ -309,28 +320,28 @@ export default function BillViewer({
               {/* Billed To / Quoted To Box */}
               <div className="disha-party-box disha-billed-box">
                 <div className="disha-party-header">{isQuote ? 'Quoted to' : 'Billed to'}</div>
-                <div className="disha-party-name">{client.name || 'HALEEM BASHA'}</div>
-                <div className="disha-party-addr">{client.address || client.city || 'TIRUPATTUR'}</div>
-                <div className="disha-party-addr">{client.state || 'TIRUPATTUR'}</div>
+                <div className="disha-party-name">{client.name || 'Nil'}</div>
+                <div className="disha-party-addr">{client.address || client.city || 'Nil'}</div>
+                <div className="disha-party-addr">{client.state || 'Nil'}</div>
                 <div className="disha-party-row">
-                  <span>GSTIN :</span> <span>{invoice.buyerGstin || client.gstin || ''}</span>
+                  <span>GSTIN :</span> <span>{invoice.buyerGstin || client.gstin || 'Nil'}</span>
                 </div>
                 <div className="disha-party-row disha-phone-row">
-                  <span>Mobile No :</span> <span>{client.phone || '8122638760'}</span>
+                  <span>Mobile No :</span> <span>{client.phone || 'Nil'}</span>
                 </div>
               </div>
 
               {/* Consignee / Shipped To Box */}
               <div className="disha-party-box disha-shipped-box">
                 <div className="disha-party-header">Consignee / Shipped to</div>
-                <div className="disha-party-name">{invoice.consigneeName || client.name || 'HALEEM BASHA'}</div>
-                <div className="disha-party-addr">{invoice.consigneeAddress || client.address || client.city || 'TIRUPATTUR'}</div>
-                <div className="disha-party-addr">{client.state || 'TIRUPATTUR'}</div>
+                <div className="disha-party-name">{invoice.consigneeName || client.name || 'Nil'}</div>
+                <div className="disha-party-addr">{invoice.consigneeAddress || client.address || client.city || 'Nil'}</div>
+                <div className="disha-party-addr">{client.state || 'Nil'}</div>
                 <div className="disha-party-row">
-                  <span>GSTIN :</span> <span>{invoice.consigneeGstin || invoice.buyerGstin || client.gstin || ''}</span>
+                  <span>GSTIN :</span> <span>{invoice.consigneeGstin || invoice.buyerGstin || client.gstin || 'Nil'}</span>
                 </div>
                 <div className="disha-party-row disha-phone-row">
-                  <span>Mobile No :</span> <span>{invoice.consigneePhone || client.phone || '8122638760'}</span>
+                  <span>Mobile No :</span> <span>{invoice.consigneePhone || client.phone || 'Nil'}</span>
                 </div>
               </div>
 
@@ -499,6 +510,22 @@ export default function BillViewer({
                   <span className="val">{Number(invoice.total || 0).toFixed(2)}</span>
                 </div>
 
+                {!isQuote && (
+                  <div style={{ fontSize: 10, borderTop: '1px dashed #94a3b8', paddingTop: 4, marginTop: 4 }}>
+                    <div className="disha-calc-row">
+                      <span className="lbl">Paid :</span>
+                      <span className="val" style={{ color: '#15803d' }}>₹{paidAmount.toFixed(2)}</span>
+                    </div>
+                    <div className="disha-calc-row">
+                      <span className="lbl">Balance Due :</span>
+                      <span className="val" style={{ color: dueAmount > 0 ? '#b91c1c' : '#15803d' }}>₹{dueAmount.toFixed(2)}</span>
+                    </div>
+                    <div style={{ fontSize: 9.5, color: '#1e40af', fontWeight: 700, marginTop: 2 }}>
+                      Mode: {paymentSummaryText}
+                    </div>
+                  </div>
+                )}
+
                 <div className="disha-sign-block">
                   <div className="disha-for-name">For {company.name}</div>
                   <div className="disha-sign-placeholder"></div>
@@ -589,6 +616,22 @@ export default function BillViewer({
             <span>NET TOTAL:</span>
             <span>₹{Number(invoice.total || 0).toFixed(2)}</span>
           </div>
+
+          {!isQuote && (
+            <>
+              <div className="thermal-total-row">
+                <span>Paid:</span>
+                <span>₹{paidAmount.toFixed(2)}</span>
+              </div>
+              <div className="thermal-total-row">
+                <span>Balance Due:</span>
+                <span>₹{dueAmount.toFixed(2)}</span>
+              </div>
+              <div style={{ fontSize: 9.5, fontWeight: 700, marginTop: 2 }}>
+                Mode: {paymentSummaryText}
+              </div>
+            </>
+          )}
 
           {!isQuote && (
             <div className="thermal-center" style={{ marginTop: 12 }}>

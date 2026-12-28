@@ -257,6 +257,17 @@ export function generateA4Html(invoice, companySettings = {}, entity = 'invoice'
   const docNumberDisplay = isQuote
     ? (formattedInvoiceNo.startsWith('QT-') ? formattedInvoiceNo : `QT-${formattedInvoiceNo}`)
     : formattedInvoiceNo;
+  const paidAmount = Number(invoice.credit ?? invoice.paidNow ?? 0);
+  const netPayable = Math.max(0, Number(invoice.total || 0) - Number(invoice.discount || 0));
+  const dueAmount = Math.max(0, Number((netPayable - paidAmount).toFixed(2)));
+  const breakdownList = Array.isArray(invoice.paymentBreakdown) && invoice.paymentBreakdown.length > 0
+    ? invoice.paymentBreakdown
+    : paidAmount > 0
+      ? [{ method: invoice.paymentMethod || 'cash', amount: paidAmount }]
+      : [];
+  const paymentSummaryText = breakdownList.length > 0
+    ? breakdownList.map((b) => `${String(b.method || 'cash').replace('_', ' ').toUpperCase()}: ₹${Number(b.amount || 0).toFixed(2)}`).join(' + ')
+    : 'Pending / Credit';
   const primaryMobile = (company.phone || '9751117889').split('/')[0].trim();
   const upiQrString = `upi://pay?pa=${company.upi}&pn=${encodeURIComponent(company.name)}&am=${Number(invoice.total || 0).toFixed(2)}&cu=INR&tn=Bill%20${encodeURIComponent(formattedInvoiceNo)}`;
 
@@ -445,27 +456,27 @@ export function generateA4Html(invoice, companySettings = {}, entity = 'invoice'
     <div class="parties-grid">
       <div class="party-box">
         <div class="party-header">${isQuote ? 'Quoted to' : 'Billed to'}</div>
-        <div class="party-name">${client.name || 'HALEEM BASHA'}</div>
-        <div style="font-weight: 700;">${client.address || client.city || 'TIRUPATTUR'}</div>
-        <div style="font-weight: 700;">${client.state || 'TIRUPATTUR'}</div>
+        <div class="party-name">${client.name || 'Nil'}</div>
+        <div style="font-weight: 700;">${client.address || client.city || 'Nil'}</div>
+        <div style="font-weight: 700;">${client.state || 'Nil'}</div>
         <div style="display: flex; justify-content: space-between; margin-top: 2px;">
-          <span>GSTIN :</span> <span>${invoice.buyerGstin || client.gstin || ''}</span>
+          <span>GSTIN :</span> <span>${invoice.buyerGstin || client.gstin || 'Nil'}</span>
         </div>
         <div style="display: flex; justify-content: space-between; margin-top: 2px; color: #991b1b; font-weight: 700;">
-          <span>Mobile No :</span> <span>${client.phone || '8122638760'}</span>
+          <span>Mobile No :</span> <span>${client.phone || 'Nil'}</span>
         </div>
       </div>
 
       <div class="party-box">
         <div class="party-header">Consignee / Shipped to</div>
-        <div class="party-name">${invoice.consigneeName || client.name || 'HALEEM BASHA'}</div>
-        <div style="font-weight: 700;">${invoice.consigneeAddress || client.address || client.city || 'TIRUPATTUR'}</div>
-        <div style="font-weight: 700;">${client.state || 'TIRUPATTUR'}</div>
+        <div class="party-name">${invoice.consigneeName || client.name || 'Nil'}</div>
+        <div style="font-weight: 700;">${invoice.consigneeAddress || client.address || client.city || 'Nil'}</div>
+        <div style="font-weight: 700;">${client.state || 'Nil'}</div>
         <div style="display: flex; justify-content: space-between; margin-top: 2px;">
-          <span>GSTIN :</span> <span>${invoice.consigneeGstin || invoice.buyerGstin || client.gstin || ''}</span>
+          <span>GSTIN :</span> <span>${invoice.consigneeGstin || invoice.buyerGstin || client.gstin || 'Nil'}</span>
         </div>
         <div style="display: flex; justify-content: space-between; margin-top: 2px; color: #991b1b; font-weight: 700;">
-          <span>Mobile No :</span> <span>${invoice.consigneePhone || client.phone || '8122638760'}</span>
+          <span>Mobile No :</span> <span>${invoice.consigneePhone || client.phone || 'Nil'}</span>
         </div>
       </div>
 
@@ -569,6 +580,26 @@ export function generateA4Html(invoice, companySettings = {}, entity = 'invoice'
           <span>TOTAL :</span>
           <span>${Number(invoice.total || 0).toFixed(2)}</span>
         </div>
+
+        ${
+          !isQuote
+            ? `
+        <div style="font-size: 9.5px; border-top: 1px dashed #94a3b8; padding-top: 3px; margin-top: 3px;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>Paid :</span>
+            <span style="font-weight: 700; color: #15803d;">₹${paidAmount.toFixed(2)}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Balance Due :</span>
+            <span style="font-weight: 700; color: ${dueAmount > 0 ? '#b91c1c' : '#15803d'};">₹${dueAmount.toFixed(2)}</span>
+          </div>
+          <div style="font-size: 9px; font-weight: 700; color: #1e40af; margin-top: 2px;">
+            Mode: ${paymentSummaryText}
+          </div>
+        </div>
+        `
+            : ''
+        }
 
         <div style="text-align: right; margin-top: 6px;">
           <div style="font-size: 10px; font-weight: 700;">For ${company.name}</div>

@@ -241,27 +241,27 @@ html
       .parties-grid
         .party-box
           .party-header Billed to
-          .party-name #{client.name || 'HALEEM BASHA'}
-          .party-addr #{client.address || 'TIRUPATTUR'}
-          .party-addr #{client.state || 'TIRUPATTUR'}
+          .party-name #{client.name || 'Nil'}
+          .party-addr #{client.address || 'Nil'}
+          .party-addr #{client.state || 'Nil'}
           .party-row
             span GSTIN :
-            span #{model.buyerGstin || client.gstin || ''}
+            span #{model.buyerGstin || client.gstin || 'Nil'}
           .party-row.party-mobile
             span Mobile No :
-            span #{client.phone || '8122638760'}
+            span #{client.phone || 'Nil'}
 
         .party-box
           .party-header Consignee / Shipped to
-          .party-name #{model.consigneeName || client.name || 'HALEEM BASHA'}
-          .party-addr #{model.consigneeAddress || client.address || 'TIRUPATTUR'}
-          .party-addr #{client.state || 'TIRUPATTUR'}
+          .party-name #{model.consigneeName || client.name || 'Nil'}
+          .party-addr #{model.consigneeAddress || client.address || 'Nil'}
+          .party-addr #{client.state || 'Nil'}
           .party-row
             span GSTIN :
-            span #{model.consigneeGstin || model.buyerGstin || client.gstin || ''}
+            span #{model.consigneeGstin || model.buyerGstin || client.gstin || 'Nil'}
           .party-row.party-mobile
             span Mobile No :
-            span #{model.consigneePhone || client.phone || '8122638760'}
+            span #{model.consigneePhone || client.phone || 'Nil'}
 
         .meta-box
           .meta-row
@@ -360,6 +360,18 @@ html
           .total-box
             span TOTAL :
             span #{Number(model.total || 0).toFixed(2)}
+          - var paidAmt = Number(model.credit || 0);
+          - var netPay = Math.max(0, Number(model.total || 0) - Number(model.discount || 0));
+          - var dueAmt = Math.max(0, Number((netPay - paidAmt).toFixed(2)));
+          - var brk = Array.isArray(model.paymentBreakdown) && model.paymentBreakdown.length ? model.paymentBreakdown : (paidAmt > 0 ? [{ method: 'cash', amount: paidAmt }] : []);
+          - var modeTxt = brk.length ? brk.map(function(b){ return String(b.method || 'cash').replace('_', ' ').toUpperCase() + ': ₹' + Number(b.amount || 0).toFixed(2); }).join(' + ') : 'Pending / Credit';
+          .calc-row(style="border-top: 1px dashed #94a3b8; padding-top: 2px;")
+            span Paid :
+            span(style="font-weight: 700; color: #15803d;") ₹#{paidAmt.toFixed(2)}
+          .calc-row
+            span Balance Due :
+            span(style="font-weight: 700; color: #b91c1c;") ₹#{dueAmt.toFixed(2)}
+          div(style="font-size: 8.5px; font-weight: 700; color: #1e40af; margin-top: 2px;") Mode: #{modeTxt}
           div(style="text-align: right; margin-top: 4px;")
             div(style="font-size: 9.5px; font-weight: 700;") For #{settings.company_name || 'DISHA MACHINERY'}
             div(style="height: 24px;")

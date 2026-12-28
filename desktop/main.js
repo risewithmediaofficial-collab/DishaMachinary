@@ -109,6 +109,7 @@ async function bootstrap() {
     fs.mkdirSync(userDataDir, { recursive: true });
     const sqliteFile = path.join(userDataDir, 'disha-machinary.db');
     const serverPort = await findFreePort(Number(process.env.PORT || 5001));
+    writeStartupLog(`Port selected: ${serverPort}, SQLite: ${sqliteFile}`);
 
     process.env.PORT = String(serverPort);
     process.env.HOST = '127.0.0.1';
@@ -119,7 +120,10 @@ async function bootstrap() {
     process.env.FRONTEND_DIST_PATH = frontendDist;
 
     process.chdir(backendRoot);
-    require(path.join(backendRoot, 'src', 'server.js'));
+    const { startServer } = require(path.join(backendRoot, 'src', 'server.js'));
+    writeStartupLog('Calling startServer()...');
+    await startServer();
+    writeStartupLog('startServer() resolved. Waiting for /api/health...');
 
     await waitForHealth(serverPort);
     writeStartupLog(`Health OK on port ${serverPort}. Opening window.`);

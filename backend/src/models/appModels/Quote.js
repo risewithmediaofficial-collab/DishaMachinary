@@ -135,6 +135,9 @@ const quoteSchema = new mongoose.Schema({
 });
 
 quoteSchema.index({ year: 1, number: 1 }, { unique: true, partialFilterExpression: { removed: false } });
+quoteSchema.index({ removed: 1, date: -1 });
+quoteSchema.index({ status: 1 });
+quoteSchema.index({ client: 1 });
 quoteSchema.plugin(require('mongoose-autopopulate'));
 quoteSchema.plugin(require('../plugins/syncMetadataPlugin'));
 

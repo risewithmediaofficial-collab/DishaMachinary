@@ -29,6 +29,14 @@ const schema = Joi.object({
   paidNow: Joi.number().min(0).optional(),
   paidAmount: Joi.number().min(0).optional(),
   paymentMethod: Joi.string().allow('').optional(),
+  paymentBreakdown: Joi.array()
+    .items(
+      Joi.object({
+        method: Joi.string().required(),
+        amount: Joi.number().min(0).required(),
+      })
+    )
+    .optional(),
 }).unknown(true);
 
 module.exports = schema;

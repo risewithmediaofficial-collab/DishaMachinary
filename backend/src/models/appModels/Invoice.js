@@ -146,6 +146,16 @@ const invoiceSchema = new mongoose.Schema({
       ref: 'Payment',
     },
   ],
+  paymentBreakdown: [
+    {
+      method: {
+        type: String,
+        enum: ['cash', 'upi', 'bank_transfer', 'card', 'credit', 'other'],
+        default: 'cash',
+      },
+      amount: { type: Number, min: 0, default: 0 },
+    },
+  ],
   paymentStatus: {
     type: String,
     default: 'unpaid',
@@ -194,6 +204,10 @@ const invoiceSchema = new mongoose.Schema({
 });
 
 invoiceSchema.index({ year: 1, number: 1 }, { unique: true, partialFilterExpression: { removed: false } });
+invoiceSchema.index({ removed: 1, date: -1 });
+invoiceSchema.index({ removed: 1, status: 1 });
+invoiceSchema.index({ removed: 1, paymentStatus: 1 });
+invoiceSchema.index({ client: 1, removed: 1 });
 
 invoiceSchema.plugin(require('mongoose-autopopulate'));
 invoiceSchema.plugin(require('../plugins/syncMetadataPlugin'));

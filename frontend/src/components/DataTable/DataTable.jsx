@@ -8,7 +8,7 @@ import {
   ArrowRightOutlined,
   ArrowLeftOutlined,
 } from '@ant-design/icons';
-import { Table, Button, Input, Space, Tooltip, Popconfirm, message } from 'antd';
+import { Table, Button, Input, Space, Tooltip, Popconfirm, message, Select } from 'antd';
 import { PageHeader } from '@ant-design/pro-layout';
 
 import { useSelector, useDispatch } from 'react-redux';
@@ -123,6 +123,24 @@ export default function DataTable({ config, extra = [] }) {
   } else {
     dispatchColumns = [...(dataTableColumns || [])];
   }
+
+  dispatchColumns = dispatchColumns.map((col) => {
+    if (col.sorter || !col.dataIndex) return col;
+    const keyPath = Array.isArray(col.dataIndex) ? col.dataIndex : [col.dataIndex];
+    const getVal = (row) => keyPath.reduce((acc, k) => (acc && acc[k] !== undefined ? acc[k] : undefined), row);
+    return {
+      ...col,
+      sorter: (a, b) => {
+        const va = getVal(a);
+        const vb = getVal(b);
+        if (va === vb) return 0;
+        if (va === undefined || va === null) return 1;
+        if (vb === undefined || vb === null) return -1;
+        if (typeof va === 'number' && typeof vb === 'number') return va - vb;
+        return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' });
+      },
+    };
+  });
 
   dataTableColumns = [
     ...dispatchColumns,
@@ -276,6 +294,21 @@ export default function DataTable({ config, extra = [] }) {
             onChange={filterTable}
             placeholder={translate('search')}
             allowClear
+          />,
+          <Select
+            key="sort-select-crud"
+            defaultValue="created_desc"
+            style={{ width: 165 }}
+            onChange={(val) => {
+              const [sortBy, dir] = val.split('_');
+              dispatch(crud.list({ entity, options: { page: 1, items: 10, sortBy, sortValue: dir === 'asc' ? 1 : -1 } }));
+            }}
+            options={[
+              { value: 'created_desc', label: 'Sort: Newest First' },
+              { value: 'created_asc', label: 'Sort: Oldest First' },
+              { value: 'name_asc', label: 'Sort: Name (A–Z)' },
+              { value: 'name_desc', label: 'Sort: Name (Z–A)' },
+            ]}
           />,
           <Button onClick={handelDataTableLoad} key={`${uniqueId()}`} icon={<RedoOutlined />}>
             {translate('Refresh')}

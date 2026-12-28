@@ -40,13 +40,22 @@ app.use(compression());
 // Here our API Routes
 
 app.get('/api/health', (req, res) => {
+  const os = require('os');
   const mongoose = require('mongoose');
+  const mem = process.memoryUsage();
   res.status(200).json({
     success: true,
     status: 'ok',
     mode: process.env.APP_MODE || 'local',
+    dbDriver: (process.env.DB_DRIVER || 'mongodb').toLowerCase(),
     branchId: process.env.BRANCH_ID || 'SHOP-001',
     dbReady: mongoose.connection.readyState === 1,
+    uptimeSeconds: Math.round(process.uptime()),
+    memoryMB: {
+      rss: Math.round(mem.rss / 1024 / 1024),
+      heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+    },
+    cpuLoad: os.loadavg(),
     timestamp: new Date().toISOString(),
   });
 });

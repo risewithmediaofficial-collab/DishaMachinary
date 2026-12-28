@@ -231,14 +231,14 @@ html
         .party-box
           .party-header Quoted to (Client)
           .party-name #{client.name || 'Valued Client'}
-          .party-addr #{client.address || 'TIRUPATTUR'}
-          .party-addr #{client.state || 'TIRUPATTUR'}
+          .party-addr #{client.address || 'Nil'}
+          .party-addr #{client.state || 'Nil'}
           .party-row
             span GSTIN :
-            span #{model.buyerGstin || client.gstin || ''}
+            span #{model.buyerGstin || client.gstin || 'Nil'}
           .party-row.party-mobile
             span Mobile No :
-            span #{client.phone || ''}
+            span #{client.phone || 'Nil'}
 
         .party-box
           .party-header Commercial Terms

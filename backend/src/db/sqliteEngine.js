@@ -116,9 +116,12 @@ function applyMongoUpdate(doc, updateObj, isInsert = false) {
   if (updateObj.$addToSet) {
     for (const [k, v] of Object.entries(updateObj.$addToSet)) {
       const arr = Array.isArray(getByPath(target, k)) ? [...getByPath(target, k)] : [];
-      const normV = normalizeIdsInFilter(v);
-      if (!arr.some((item) => String(item) === String(normV))) {
-        arr.push(normV);
+      const itemsToAdd = v && typeof v === 'object' && Array.isArray(v.$each) ? v.$each : [v];
+      for (const rawItem of itemsToAdd) {
+        const normV = normalizeIdsInFilter(rawItem);
+        if (!arr.some((item) => String(item) === String(normV))) {
+          arr.push(normV);
+        }
       }
       setByPath(target, k, arr);
     }

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const cacheService = require('@/services/cacheService');
 
 const Model = mongoose.model('Setting');
 
@@ -75,6 +76,7 @@ const updateManySetting = async (req, res) => {
   }
 
   await Model.bulkWrite(updateDataArray);
+  cacheService.del('settings:all');
 
   return res.status(200).json({
     success: true,

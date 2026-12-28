@@ -53,6 +53,11 @@ export default function Pos() {
   const [cart, setCart] = useState([]);
   const [gstEnabled, setGstEnabled] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [isSplitPayment, setIsSplitPayment] = useState(false);
+  const [splitPayments, setSplitPayments] = useState([
+    { method: 'cash', amount: null },
+    { method: 'upi', amount: null },
+  ]);
   const [discountType, setDiscountType] = useState('percent');
   const [discountValue, setDiscountValue] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -139,7 +144,17 @@ export default function Pos() {
 
   const paidNowWatch = Form.useWatch('paidNow', form);
   const hasEnteredPaidNow = paidNowWatch !== undefined && paidNowWatch !== null && paidNowWatch !== '';
-  const actualPaid = hasEnteredPaidNow ? Number(paidNowWatch) : total;
+  const splitTotal = useMemo(
+    () =>
+      Number(
+        splitPayments
+          .reduce((sum, row) => sum + Math.max(0, Number(row.amount || 0)), 0)
+          .toFixed(2)
+      ),
+    [splitPayments]
+  );
+  // Initial state shows full Due (0 paid) until user enters paid amount or split payments
+  const actualPaid = isSplitPayment ? splitTotal : hasEnteredPaidNow ? Math.max(0, Number(paidNowWatch)) : 0;
   const balanceDue = Math.max(0, Number((total - actualPaid).toFixed(2)));
   const changeReturn = Math.max(0, Number((actualPaid - total).toFixed(2)));
 
@@ -433,6 +448,11 @@ export default function Pos() {
     form.resetFields();
     setDiscountValue(null);
     setDiscountType('percent');
+    setIsSplitPayment(false);
+    setSplitPayments([
+      { method: 'cash', amount: null },
+      { method: 'upi', amount: null },
+    ]);
     setLastCreatedInvoice(null);
     setBillSuccessModalOpen(false);
   };
@@ -442,10 +462,17 @@ export default function Pos() {
     setLoading(true);
     setError('');
 
-    const paid =
-      values.paidNow !== undefined && values.paidNow !== null && values.paidNow !== ''
+    const validSplitLegs = isSplitPayment
+      ? splitPayments
+          .map((s) => ({ method: s.method || 'cash', amount: Math.max(0, Number(s.amount || 0)) }))
+          .filter((s) => s.amount > 0)
+      : [];
+
+    const paid = isSplitPayment
+      ? validSplitLegs.reduce((sum, s) => sum + s.amount, 0)
+      : values.paidNow !== undefined && values.paidNow !== null && values.paidNow !== ''
         ? Math.max(0, Number(values.paidNow))
-        : total;
+        : 0;
 
     const invoiceResponse = await request.create({
       entity: 'invoice',
@@ -461,7 +488,8 @@ export default function Pos() {
         discount: safeDiscount,
         gstEnabled,
         paidNow: paid,
-        paymentMethod: paymentMethod || 'cash',
+        paymentMethod: validSplitLegs[0]?.method || paymentMethod || 'cash',
+        ...(isSplitPayment && validSplitLegs.length > 0 ? { paymentBreakdown: validSplitLegs } : {}),
         items: cart.map(({ product, quantity }) => ({
           product: product._id,
           itemName: product.name,
@@ -779,7 +807,7 @@ export default function Pos() {
                 </div>
               </div>
 
-              {/* PAID NOW & QUICK ACTIONS */}
+              {/* PAID NOW & SPLIT PAYMENT */}
               <div
                 style={{
                   background: '#f8fafc',
@@ -794,49 +822,111 @@ export default function Pos() {
                   <Space size={4} wrap>
                     <Button
                       size="small"
-                      type={hasEnteredPaidNow && Number(paidNowWatch) === total ? 'primary' : 'default'}
-                      onClick={() => form.setFieldValue('paidNow', total)}
+                      type={!isSplitPayment && hasEnteredPaidNow && Number(paidNowWatch) === total ? 'primary' : 'default'}
+                      onClick={() => {
+                        setIsSplitPayment(false);
+                        form.setFieldValue('paidNow', total);
+                      }}
                       style={{ fontSize: 11, height: 24, padding: '0 8px', borderRadius: 4 }}
                     >
                       Full Paid (₹{total.toLocaleString('en-IN')})
                     </Button>
                     <Button
                       size="small"
-                      danger={hasEnteredPaidNow && Number(paidNowWatch) === 0}
-                      onClick={() => form.setFieldValue('paidNow', 0)}
+                      type={isSplitPayment ? 'primary' : 'default'}
+                      onClick={() => setIsSplitPayment((v) => !v)}
                       style={{ fontSize: 11, height: 24, padding: '0 8px', borderRadius: 4 }}
                     >
-                      Credit / Pending (₹0)
+                      {isSplitPayment ? 'Single Pay' : 'Split Pay'}
                     </Button>
                   </Space>
                 </div>
 
-                <Form.Item name="paidNow" noStyle>
-                  <InputNumber
-                    min={0}
-                    precision={2}
-                    placeholder={`₹ ${total.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Default: Full Paid)`}
-                    style={{ width: '100%' }}
-                    prefix="₹"
-                  />
-                </Form.Item>
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 5 }}>
-                  Leave blank or click "Full Paid" for immediate settlement; enter 0 for pending credit bill.
-                </div>
+                {!isSplitPayment ? (
+                  <>
+                    <Form.Item name="paidNow" noStyle>
+                      <InputNumber
+                        min={0}
+                        precision={2}
+                        placeholder={`Enter paid amount (Due: ₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2 })})`}
+                        style={{ width: '100%' }}
+                        prefix="₹"
+                      />
+                    </Form.Item>
+                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 5 }}>
+                      Starts as Due (₹{total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}). Enter paid amount or click "Full Paid".
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {splitPayments.map((leg, idx) => (
+                      <div key={idx} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <Select
+                          value={leg.method}
+                          onChange={(val) =>
+                            setSplitPayments((prev) => prev.map((r, i) => (i === idx ? { ...r, method: val } : r)))
+                          }
+                          style={{ width: 135 }}
+                          options={[
+                            { value: 'cash', label: 'Cash' },
+                            { value: 'upi', label: 'UPI' },
+                            { value: 'card', label: 'Card' },
+                            { value: 'bank_transfer', label: 'Bank' },
+                          ]}
+                        />
+                        <InputNumber
+                          min={0}
+                          precision={2}
+                          value={leg.amount}
+                          onChange={(val) =>
+                            setSplitPayments((prev) => prev.map((r, i) => (i === idx ? { ...r, amount: val } : r)))
+                          }
+                          placeholder="Enter amount"
+                          prefix="₹"
+                          style={{ flex: 1 }}
+                        />
+                        {splitPayments.length > 2 && (
+                          <Button
+                            size="small"
+                            danger
+                            type="text"
+                            icon={<DeleteOutlined />}
+                            onClick={() => setSplitPayments((prev) => prev.filter((_, i) => i !== idx))}
+                          />
+                        )}
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Button
+                        size="small"
+                        type="dashed"
+                        icon={<PlusOutlined />}
+                        onClick={() => setSplitPayments((prev) => [...prev, { method: 'card', amount: null }])}
+                      >
+                        Add Split
+                      </Button>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
+                        Split Paid: ₹{splitTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <Form.Item label="Payment Method">
-                <Select
-                  value={paymentMethod}
-                  onChange={setPaymentMethod}
-                  options={[
-                    { value: 'cash', label: '💵 Cash' },
-                    { value: 'upi', label: '📱 UPI (GPay / PhonePe)' },
-                    { value: 'card', label: '💳 Card' },
-                    { value: 'bank_transfer', label: '🏦 Bank Transfer' },
-                  ]}
-                />
-              </Form.Item>
+              {!isSplitPayment && (
+                <Form.Item label="Payment Method">
+                  <Select
+                    value={paymentMethod}
+                    onChange={setPaymentMethod}
+                    options={[
+                      { value: 'cash', label: '💵 Cash' },
+                      { value: 'upi', label: '📱 UPI (GPay / PhonePe)' },
+                      { value: 'card', label: '💳 Card' },
+                      { value: 'bank_transfer', label: '🏦 Bank Transfer' },
+                    ]}
+                  />
+                </Form.Item>
+              )}
 
               <Form.Item name="notes" label="Notes / Remarks">
                 <Input placeholder="Optional bill remarks..." />

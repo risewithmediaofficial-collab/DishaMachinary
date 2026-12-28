@@ -18,6 +18,14 @@ mongoose.connection.on('error', (error) => {
   console.error(`MongoDB connection error: ${error.message}`);
 });
 
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+
 async function startServer() {
   const dbDriver = (process.env.DB_DRIVER || '').toLowerCase();
   const databaseUrl = process.env.DATABASE?.trim();
@@ -59,7 +67,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((error) => {
-  console.error(`Backend startup failed: ${error.message}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error(`Backend startup failed: ${error.message}`);
+    process.exit(1);
+  });
+}
+
+module.exports = { startServer };

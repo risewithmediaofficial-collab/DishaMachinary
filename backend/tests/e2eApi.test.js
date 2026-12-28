@@ -124,7 +124,7 @@ async function runE2E() {
     assert.strictEqual(cliRes.status, 200, 'Client create must succeed');
     const clientId = cliRes.body.result._id;
 
-    // 5. Create Posted Invoice with custom price 12000 x 3 = 36000 + 18% GST = 42480, paidNow = 20000
+    // 5. Create Posted Invoice with Split Payment (cash: 15000 + upi: 5000 = 20000)
     const invRes = await apiRequest(
       port,
       'POST',
@@ -139,6 +139,10 @@ async function runE2E() {
         gstEnabled: true,
         paidNow: 20000,
         paymentMethod: 'cash',
+        paymentBreakdown: [
+          { method: 'cash', amount: 15000 },
+          { method: 'upi', amount: 5000 },
+        ],
         items: [
           {
             product: productId,
@@ -157,6 +161,8 @@ async function runE2E() {
     assert.strictEqual(inv.total, 42480, 'Total with 18% GST must be 42480');
     assert.strictEqual(inv.credit, 20000, 'Paid credit must be 20000');
     assert.strictEqual(inv.paymentStatus, 'partially', 'Payment status must be partially');
+    assert.strictEqual(inv.paymentBreakdown.length, 2, 'Split payment breakdown must store 2 legs');
+    assert.strictEqual(inv.payment.length, 2, 'Split payment must create 2 Payment records');
     assert.strictEqual(inv.stockDeducted, true, 'stockDeducted must be true');
 
     // 6. Verify Product stock reduced from 10 to 7

@@ -13,7 +13,7 @@ import {
   ArrowRightOutlined,
   ArrowLeftOutlined,
 } from '@ant-design/icons';
-import { Table, Button, Modal, Space, Tooltip, Popconfirm, message } from 'antd';
+import { Table, Button, Modal, Space, Tooltip, Popconfirm, message, Select } from 'antd';
 import { PageHeader } from '@ant-design/pro-layout';
 
 import AutoCompleteAsync from '@/components/AutoCompleteAsync';
@@ -346,6 +346,22 @@ export default function DataTable({ config, extra = [] }) {
             // redirectLabel={'Add New Client'}
             // withRedirect
             // urlToRedirect={'/customer'}
+          />,
+          <Select
+            key="sort-select-erp"
+            defaultValue="date_desc"
+            style={{ width: 175 }}
+            onChange={(val) => {
+              const [sortBy, dir] = val.split('_');
+              dispatch(erp.list({ entity, options: { page: 1, items: 10, sortBy, sortValue: dir === 'asc' ? 1 : -1 } }));
+            }}
+            options={[
+              { value: 'date_desc', label: 'Sort: Newest First' },
+              { value: 'date_asc', label: 'Sort: Oldest First' },
+              { value: 'total_desc', label: 'Sort: Amount High–Low' },
+              { value: 'total_asc', label: 'Sort: Amount Low–High' },
+              { value: 'number_desc', label: 'Sort: Number High–Low' },
+            ]}
           />,
           <Button onClick={handelDataTableLoad} key="refresh-button" icon={<RedoOutlined />}>
             {translate('Refresh')}

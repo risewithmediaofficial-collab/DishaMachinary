@@ -87,7 +87,16 @@ const create = async (req, res) => {
       const fileId = 'invoice-' + result._id + '.pdf';
 
       let paidAmount = 0;
-      if (body.paidNow !== undefined && body.paidNow !== null && Number(body.paidNow) >= 0) {
+      const rawBreakdown = Array.isArray(body.paymentBreakdown)
+        ? body.paymentBreakdown
+            .map((b) => ({ method: b.method || 'cash', amount: Math.max(0, Number(b.amount || 0)) }))
+            .filter((b) => b.amount > 0)
+        : [];
+
+      if (rawBreakdown.length > 0) {
+        const sumBreakdown = rawBreakdown.reduce((s, b) => s + b.amount, 0);
+        paidAmount = Math.min(sumBreakdown, Number(result.total || 0));
+      } else if (body.paidNow !== undefined && body.paidNow !== null && Number(body.paidNow) >= 0) {
         paidAmount = Math.min(Number(body.paidNow), Number(result.total || 0));
       } else if (body.paidAmount !== undefined && body.paidAmount !== null && Number(body.paidAmount) >= 0) {
         paidAmount = Math.min(Number(body.paidAmount), Number(result.total || 0));
@@ -95,39 +104,54 @@ const create = async (req, res) => {
         paidAmount = Number(result.total || 0);
       }
 
-      let paymentRecord = null;
+      const finalBreakdown =
+        rawBreakdown.length > 0
+          ? rawBreakdown
+          : paidAmount > 0
+            ? [{ method: body.paymentMethod || 'cash', amount: paidAmount }]
+            : [];
+
+      const paymentRecords = [];
       if (paidAmount > 0) {
         const Payment = mongoose.model('Payment');
-        const paymentNumber = await getNextSequence({
-          entity: 'payment',
-          session,
-          seedFromModel: 'Payment',
-        });
-        const [createdPayment] = await Payment.create(
-          [
-            {
-              number: paymentNumber,
-              client: result.client,
-              invoice: result._id,
-              date: result.date || new Date(),
-              amount: paidAmount,
-              method: body.paymentMethod || 'cash',
-              currency: result.currency || 'INR',
-              createdBy: req.admin._id,
-              status: 'posted',
-              syncStatus: 'pending',
-              ref: `Bill #${result.number}/${result.year}`,
-              description: `Payment recorded for Bill #${result.number}/${result.year}`,
-            },
-          ],
-          session ? { session } : {}
-        );
-        const paymentPdf = 'payment-' + createdPayment._id + '.pdf';
-        paymentRecord = await Payment.findOneAndUpdate(
-          { _id: createdPayment._id },
-          { $set: { pdf: paymentPdf } },
-          { new: true, ...(session ? { session } : {}) }
-        );
+        let remainingToRecord = paidAmount;
+        for (const leg of finalBreakdown) {
+          const legAmt = Math.min(leg.amount, remainingToRecord);
+          if (legAmt <= 0) continue;
+          remainingToRecord = Number((remainingToRecord - legAmt).toFixed(2));
+
+          const paymentNumber = await getNextSequence({
+            entity: 'payment',
+            session,
+            seedFromModel: 'Payment',
+          });
+          const [createdPayment] = await Payment.create(
+            [
+              {
+                number: paymentNumber,
+                client: result.client,
+                invoice: result._id,
+                date: result.date || new Date(),
+                amount: legAmt,
+                method: leg.method || 'cash',
+                currency: result.currency || 'INR',
+                createdBy: req.admin._id,
+                status: 'posted',
+                syncStatus: 'pending',
+                ref: `Bill #${result.number}/${result.year}`,
+                description: `Payment (${leg.method || 'cash'}) recorded for Bill #${result.number}/${result.year}`,
+              },
+            ],
+            session ? { session } : {}
+          );
+          const paymentPdf = 'payment-' + createdPayment._id + '.pdf';
+          const updatedPay = await Payment.findOneAndUpdate(
+            { _id: createdPayment._id },
+            { $set: { pdf: paymentPdf } },
+            { new: true, ...(session ? { session } : {}) }
+          );
+          paymentRecords.push(updatedPay);
+        }
       }
 
       const newPaymentStatus =
@@ -137,11 +161,12 @@ const create = async (req, res) => {
           pdf: fileId,
           credit: paidAmount,
           paymentStatus: newPaymentStatus,
+          paymentBreakdown: finalBreakdown,
           syncStatus: 'pending',
         },
       };
-      if (paymentRecord) {
-        updatePayload.$addToSet = { payment: paymentRecord._id };
+      if (paymentRecords.length > 0) {
+        updatePayload.$addToSet = { payment: { $each: paymentRecords.map((p) => p._id) } };
       }
 
       const finalInvoice = await Model.findOneAndUpdate(
@@ -176,7 +201,7 @@ const create = async (req, res) => {
         session,
       });
 
-      if (paymentRecord) {
+      for (const paymentRecord of paymentRecords) {
         await enqueueOutboxEvent({
           entityType: 'payment',
           doc: paymentRecord,

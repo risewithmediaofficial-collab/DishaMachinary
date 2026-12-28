@@ -40,5 +40,7 @@ const schema = new mongoose.Schema({
 schema.plugin(require('mongoose-autopopulate'));
 schema.plugin(require('../plugins/syncMetadataPlugin'));
 schema.index({ phone: 1 });
+schema.index({ removed: 1, name: 1 });
+schema.index({ removed: 1, created: -1 });
 
 module.exports = mongoose.model('Client', schema);

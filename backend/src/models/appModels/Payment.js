@@ -64,4 +64,8 @@ const paymentSchema = new mongoose.Schema({
 });
 paymentSchema.plugin(require('mongoose-autopopulate'));
 paymentSchema.plugin(require('../plugins/syncMetadataPlugin'));
+paymentSchema.index({ removed: 1, date: -1 });
+paymentSchema.index({ invoice: 1, removed: 1 });
+paymentSchema.index({ client: 1, removed: 1 });
+paymentSchema.index({ status: 1 });
 module.exports = mongoose.model('Payment', paymentSchema);

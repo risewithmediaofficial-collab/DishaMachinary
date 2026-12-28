@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const cacheService = require('@/services/cacheService');
 
 const Model = mongoose.model('Setting');
 
@@ -18,6 +19,7 @@ const updateBySettingKey = async ({ settingKey, settingValue }) => {
         runValidators: true,
       }
     ).exec();
+    cacheService.del('settings:all');
     // If no results found, return document not found
     if (!result) {
       return null;

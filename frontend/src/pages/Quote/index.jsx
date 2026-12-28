@@ -268,6 +268,7 @@ export default function QuoteDashboard() {
     {
       title: 'Quoted Date',
       dataIndex: 'date',
+      sorter: (a, b) => new Date(a.date) - new Date(b.date),
       render: (date) => (
         <span style={{ color: '#475569' }}>
           {dayjs(date).format('DD/MM/YYYY')}
@@ -278,8 +279,9 @@ export default function QuoteDashboard() {
       title: 'Quoted Total',
       dataIndex: 'total',
       align: 'right',
+      sorter: (a, b) => Number(a.total || 0) - Number(b.total || 0),
       render: (total) => (
-        <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 14 }}>
+        <span style={{ fontWeight: 700, color: '#0f172a', fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>
           {moneyFormatter({ amount: total })}
         </span>
       ),
